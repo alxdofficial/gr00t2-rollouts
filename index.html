@@ -468,7 +468,8 @@
       <label
         >Collection
         <select id="collection">
-          <option value="deployment">Simulation · deployment timing</option>
+          <option value="deployment">Simulation · checker off</option>
+          <option value="checked">Simulation · checker on</option>
           <option value="original">Simulation · original</option>
           <option value="bench">Real bench</option>
         </select></label
@@ -540,7 +541,7 @@
       <section class="panel diagram">
         <div class="diagram-heading"><h2>Architecture</h2>
           <button type="button" id="expandDiagram" aria-label="Expand architecture diagram">Expand</button></div>
-        <svg id="network" viewBox="45 80 911 619" role="img" aria-label="SO-101 replica diagram from the meeting slide. Gripper release or step timeout wakes the language planner. Its instruction and observations feed InternW0. Timestamped chunks stream to a buffer and then the SO-101 joint controller.">
+        <svg id="network" viewBox="45 80 911 619" role="img" aria-label="SO-101 replica diagram from the meeting slide. Recorded step events wake the language planner. Its instruction and observations feed InternW0. Timestamped chunks stream to a buffer and then the SO-101 joint controller.">
           <image href="replica-diagram.png?v=1f36ca88" x="45" y="80" width="911" height="619" preserveAspectRatio="none"/>
           <g aria-hidden="true">
             <rect x="456" y="270" width="102" height="28" fill="#232b2f"/>
@@ -550,12 +551,14 @@
             <rect id="s2" x="289" y="117" width="278" height="90" rx="8" color="#9a65ed"/>
             <rect id="s1" x="338" y="388" width="222" height="90" rx="8" color="#009fd8"/>
             <rect id="s0" x="338" y="575" width="222" height="69" rx="8" color="#20966b"/>
+            <rect id="checkerRule" x="282" y="259" width="146" height="69" rx="8" color="#ff9ed8"/>
             <rect id="releaseRule" x="122" y="263" width="139" height="62" color="#ef705c"/>
             <rect id="timeoutRule" x="449" y="263" width="118" height="62" color="#ef705c"/>
           </g>
           <g fill="none" stroke="none">
             <path id="stepWire" d="M546 207 V235 H699 V325 V360 H504 V388"/>
             <path id="chunkWire" d="M560 433 H706 V575"/>
+            <path id="checkerWire" d="M355 259 V207"/>
             <path id="releaseWire" d="M192 263 V231 H310 V207"/>
             <path id="timeoutWire" d="M508 263 V207"/>
           </g>
@@ -563,7 +566,7 @@
           <circle id="chunkDot" r="7" fill="#5bc7f2" class="dot"/>
           <circle id="wakeDot" r="7" fill="#fa8d81" class="dot"/>
         </svg>
-        <small>Reference components: visual checker and scripted skills. The simulation runs use gripper release and step timeout.</small>
+        <small id="checkerStatus"></small>
         <div id="instruction" class="instruction"></div>
         <div id="sub" class="sub"></div>
         <p id="note"></p>
@@ -612,6 +615,7 @@
         ><span><b style="color: var(--gold)">▬</b>Controller holds</span
         ><span><b style="color: #fa8d81">◆</b>Step trigger</span
         ><span><b style="color: #8a9eaa">▬</b>Undelivered request</span>
+        <span id="checkerLegend" hidden><b style="color: #ff9ed8">▬</b>Visual checker request to verdict</span>
       </div>
       <div class="latency">
         <div class="meter" aria-hidden="true">
@@ -633,6 +637,7 @@
     const params = new URLSearchParams(location.search);
     const collections = {
       deployment: "catalog-deployment.json",
+      checked: "catalog-checked.json",
       original: "catalog.json",
       bench: "catalog-bench.json",
     };
@@ -717,6 +722,7 @@
         video.load();
         end.hidden = true;
         label("task", "No matching recordings");
+        label("checkerStatus", "");
         label("result", "");
         label("instruction", "");
         label("sub", "");
@@ -814,6 +820,9 @@
       const x = (v) =>
         inset + ((v - windowStart) / windowSize) * (width - inset - 9);
       const until = windowStart + windowSize;
+      const showChecker = selected === "checked" || Boolean(trial.checks?.length);
+      const wamY = showChecker ? 48 : 37;
+      const controllerY = showChecker ? 67 : 62;
       const bottom = trial.deployment ? 90 : 37;
       g.fillStyle = "#111719";
       g.fillRect(inset, 9, width - inset - 9, bottom - 9);
@@ -842,34 +851,41 @@
         g.fillStyle = "#a6b6bd";
         for (const [name, y] of [
           ["S2", 22],
-          ["S1", 47],
-          ["S0", 72],
+          ...(showChecker ? [["Check", 40]] : []),
+          ["S1", wamY + 10],
+          ["S0", controllerY + 10],
         ])
           g.fillText(name, 8, y);
+        for (const check of trial.checks || []) {
+          interval(check.start, check.end, 30, check.result === "undelivered" ? "#43545e" : "#ad6494");
+          mark(check.start, 28, "#ff9ed8");
+          if (check.result !== "undelivered")
+            mark(check.end, 28, check.result === "error" ? "#fa8d81" : "#ff9ed8");
+        }
         for (const c of trial.chunks) {
           if (c.start != null) {
-            interval(c.start, c.time, 37, "#2988ac");
-            mark(c.start, 35, "#a6def4");
+            interval(c.start, c.time, wamY, "#2988ac");
+            mark(c.start, wamY - 2, "#a6def4");
           }
-          mark(c.time, 35, c.accepted ? "#5bc7f2" : "#fa8d81");
+          mark(c.time, wamY - 2, c.accepted ? "#5bc7f2" : "#fa8d81");
         }
         for (const c of trial.pending || []) {
-          interval(c.start, c.end ?? d, 37, "#43545e");
-          mark(c.start, 35, "#a6def4");
+          interval(c.start, c.end ?? d, wamY, "#43545e");
+          mark(c.start, wamY - 2, "#a6def4");
         }
         const statuses = trial.controller || [];
         statuses.forEach((s, i) => {
           interval(
             s.time,
             statuses[i + 1]?.time ?? d,
-            62,
+            controllerY,
             s.status === "tracking"
               ? "#78e5b5"
               : s.status === "faulted"
                 ? "#fa8d81"
                 : "#f1b856",
           );
-          if (s.chunk != null) mark(s.time, 60, "#d4ffeb");
+          if (s.chunk != null) mark(s.time, controllerY - 2, "#d4ffeb");
         });
         for (const e of trial.triggers || []) mark(e.time, 9, "#fa8d81");
       } else {
@@ -930,6 +946,18 @@
       const glow = (id, on) => byId(id).classList.toggle("active", Boolean(on));
       glow("s2", trial.deployment && waiting);
       glow("s1", wamWaiting);
+      const check = latest(trial.checks || [], t, "start");
+      const checking = check && t < check.end;
+      glow("checkerRule", checking);
+      byId("checkerLegend").hidden = !showChecker;
+      if (showChecker) {
+        const verdicts = {done: "Step complete", not_done: "Step incomplete", error: "Request failed", undelivered: "Request ended before verdict"};
+        label("checkerStatus", checking ? "Visual checker · reviewing camera views"
+          : check ? "Visual checker · " + verdicts[check.result]
+          : "Visual checker · awaiting first request");
+      } else {
+        label("checkerStatus", selected === "bench" ? "" : "Visual checker off · wakes on gripper release or step timeout");
+      }
       glow("s0", ctrl?.status === "tracking" || ctrl?.status === "faulted");
       byId("s0").setAttribute(
         "color",
@@ -963,7 +991,7 @@
         chunk?.accepted === false ? undefined : chunk?.time,
       );
       const wake = latest(wakes, t);
-      const ruleWires = { gripper_release: "releaseWire", timeout: "timeoutWire" };
+      const ruleWires = { gripper_release: "releaseWire", checker_done: "checkerWire", timeout: "timeoutWire" };
       const wire = ruleWires[wake?.trigger.type];
       pulse("wakeDot", wire, wire ? wake.time : undefined);
       const stepLabel = step?.decision
@@ -1146,6 +1174,7 @@
       url.searchParams.delete("trial");
       history.replaceState(null, "", url);
       timeline.classList.toggle("deployment", deploymentSet);
+      byId("checkerLegend").hidden = set !== "checked";
       byId("legacyLegend").style.display = deploymentSet ? "none" : "flex";
       byId("liveLegend").style.display = deploymentSet ? "flex" : "none";
       try {
