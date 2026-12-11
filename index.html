@@ -402,10 +402,9 @@
     }
     .filters {
       display: grid;
-      grid-template-columns: minmax(140px, 1.45fr) minmax(85px, 0.85fr) minmax(
-          100px,
-          0.85fr
-        ) minmax(120px, 1.25fr) minmax(126px, 1fr) auto;
+      grid-template-columns:
+        minmax(140px, 1.45fr) minmax(85px, 0.85fr) minmax(100px, 0.85fr)
+        minmax(120px, 1.25fr) minmax(126px, 1fr) auto;
     }
     .filters select {
       flex: 1;
@@ -635,7 +634,8 @@
           ><b style="color: var(--blue)">▬</b>InternW0 request to arrival</span
         ><span><b style="color: var(--mint)">▬</b>Applying commands</span
         ><span><b style="color: var(--gold)">▬</b>Controller holds</span
-        ><span><b style="color: #fa8d81">◆</b>Step trigger</span>
+        ><span><b style="color: #fa8d81">◆</b>Step trigger</span
+        ><span><b style="color: #8a9eaa">▬</b>Undelivered request</span>
       </div>
       <div class="latency">
         <div class="meter" aria-hidden="true">
@@ -665,6 +665,7 @@
         : "deployment",
       loadGeneration = 0;
     const curatedTrials = [7, 20, 18];
+    let wakes = [];
     let favourites = [],
       userFavourites = false;
     try {
@@ -759,6 +760,14 @@
     function load(x) {
       if (x === trial) return;
       trial = x;
+      // A winning trigger can also end the episode before the planner hears it.
+      wakes = x.turns.flatMap((turn, i) => {
+        if (i === 0 || turn.kind === "start") return [];
+        const trigger = latest(x.triggers || [], turn.start);
+        return trigger && trigger.time >= x.turns[i - 1].end
+          ? [{ time: turn.start, trigger }]
+          : [];
+      });
       const wrist = byId("wrist");
       wrist.pause();
       wrist.hidden = true;
@@ -781,7 +790,7 @@
       label("task", x.task);
       label(
         "result",
-        `Trial ${x.id} · ${split[x.split] || x.split || selected} · ${x.outcome}`,
+        `Trial ${x.id} · ${split[x.split] || x.split || selected} · ${x.shadow ? "Shadow · no motion" : x.outcome}`,
       );
       end.dataset.pass = x.success;
       label("endTitle", x.outcome);
@@ -905,7 +914,7 @@
           );
         }
         triangle(turn.start, 9, true, "#c49bff");
-        if (turn.arrived !== false)
+        if (turn.arrived !== false && turn.ok !== false)
           triangle(
             turn.end,
             19,
@@ -920,7 +929,7 @@
       const step = latest(trial.steps, t),
         chunk = latest(trial.chunks, t),
         turn = latest(
-          trial.turns.filter((r) => r.arrived !== false),
+          trial.turns.filter((r) => r.arrived !== false && r.ok !== false),
           t,
           "end",
         );
@@ -935,12 +944,12 @@
           (trial.pending || []).some((c) => t >= c.start && t < (c.end ?? d)));
       const trig = latest(trial.triggers || [], t);
       const glow = (id, on) => byId(id).classList.toggle("active", Boolean(on));
-      glow("s2", waiting);
+      glow("s2", trial.deployment && waiting);
       glow("s1", wamWaiting);
-      glow("s0", ctrl?.status === "tracking" || ctrl?.status === "holding");
+      glow("s0", ctrl?.status === "tracking" || ctrl?.status === "faulted");
       byId("s0").setAttribute(
         "color",
-        ctrl?.status === "tracking"
+        !ctrl || ctrl.status === "tracking"
           ? "#78e5b5"
           : ctrl?.status === "faulted"
             ? "#fa8d81"
@@ -968,7 +977,7 @@
         "chunkWire",
         chunk?.accepted === false ? undefined : chunk?.time,
       );
-      pulse("wakeDot", "wakeWire", trig?.time);
+      pulse("wakeDot", "wakeWire", latest(wakes, t)?.time);
       const stepLabel = step?.decision
         ? decisions[step.decision] || step.decision
         : "";
@@ -979,14 +988,21 @@
             : "Applying commands"
           : ctrl?.status === "faulted"
             ? "Controller fault"
-            : wamWaiting
-              ? "Holding for InternW0"
-              : "Holding position";
+            : !ctrl
+              ? "Controller state unavailable"
+              : wamWaiting
+                ? "Holding for InternW0"
+                : "Holding position";
       label(
         "sub",
         waiting
           ? `Kimi turn ${waiting.id} · ${trial.deployment ? "waiting for reply" : "display pause"}`
-          : [stepLabel, trial.deployment ? controlLabel : ""]
+          : [
+              stepLabel,
+              trial.deployment
+                ? controlLabel
+                : "Original recording · inference intervals unavailable",
+            ]
               .filter(Boolean)
               .join(" · "),
       );
@@ -998,11 +1014,31 @@
             : turn.note
           : "The decision appears here when Kimi responds.",
       );
+      const pending = (trial.pending || []).find(
+        (c) => t >= c.start && t < (c.end ?? d),
+      );
+      const active =
+        trial.chunks.find(
+          (c) => c.start != null && t >= c.start && t < c.time,
+        ) || pending;
+      const cancelled = latest(
+        (trial.pending || []).filter((c) => c.end != null),
+        t,
+        "end",
+      );
+      const recentCancel =
+        cancelled &&
+        t - cancelled.end < 1 &&
+        (!chunk || cancelled.end >= chunk.time);
       label(
         "latency",
-        chunk?.latency != null && chunk.span > 0
-          ? `InternW0 response ${chunk.latency.toFixed(2)} s · ${Math.round((100 * chunk.latency) / chunk.span)}% of the ${chunk.span.toFixed(2)} s motion batch`
-          : "InternW0 response time",
+        trial.deployment && active
+          ? "InternW0 request pending · " + sec(t - active.start) + " elapsed"
+          : recentCancel
+            ? "InternW0 request ended before commands were delivered"
+            : chunk?.latency != null && chunk.span > 0
+              ? `InternW0 response ${chunk.latency.toFixed(2)} s · ${Math.round((100 * chunk.latency) / chunk.span)}% of the ${chunk.span.toFixed(2)} s motion batch`
+              : "InternW0 response time",
       );
       byId("latencyBar").style.width =
         chunk?.latency != null && chunk.span > 0
@@ -1039,6 +1075,7 @@
     };
     byId("wrist").addEventListener("loadedmetadata", syncWrist);
     function animate() {
+      if (document.hidden) return;
       draw();
       if (!video.paused) request = requestAnimationFrame(animate);
     }
@@ -1091,6 +1128,13 @@
       }
     };
     new ResizeObserver(draw).observe(timeline);
+    document.addEventListener("visibilitychange", () => {
+      cancelAnimationFrame(request);
+      if (!document.hidden) {
+        draw();
+        if (!video.paused) request = requestAnimationFrame(animate);
+      }
+    });
     record.onchange = () =>
       load(catalog.find((x) => String(x.id) === record.value));
     for (const filter of [family, outcome])
