@@ -1,229 +1,1184 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GR00T 2 rollout viewer</title>
-<style>
-:root{color-scheme:dark;--bg:#101416;--panel:#181f22;--line:#303c40;--text:#eaf1ef;--muted:#a6b6bd;--blue:#5bc7f2;--purple:#c49bff;--mint:#78e5b5;--gold:#f1b856}
-*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif} main{max-width:1280px;margin:auto;padding:24px} header,.controls,.legend{display:flex;align-items:center;flex-wrap:wrap;gap:12px}header{justify-content:space-between;margin-bottom:18px}h1{font-size:clamp(23px,4vw,34px);margin:0} h2{font-size:17px;margin:0}p{margin:4px 0;color:var(--muted)}a{color:var(--mint)}button,select{font:inherit;background:#20292d;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px 10px}button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--mint);outline-offset:3px}label{color:var(--muted)}.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filters label{display:flex;align-items:center;gap:6px}.panel{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel)}.heading{padding:12px 16px}.stage{position:relative;aspect-ratio:1280/600;background:#0b0e10;overflow:hidden}.stage video{position:absolute;inset:0;width:100%;height:auto;display:block}.stage button{position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0}.stage button:focus-visible{outline-offset:-4px}.end{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;background:#101416e8}.end[hidden]{display:none}.end strong{font-size:clamp(22px,5vw,58px)}.end[data-pass="true"] strong{color:var(--mint)}.end[data-pass="false"] strong{color:#ffd293}.diagnostics{padding:12px 16px}.instruction{font-size:17px;font-weight:650}.sub{min-height:22px;color:var(--muted)} .controls{margin:9px 0}.controls input{flex:1;min-width:110px;accent-color:var(--mint)} output{min-width:110px;font-variant-numeric:tabular-nums}.scrub{width:100%;height:62px;display:block;cursor:ew-resize;touch-action:none}.legend{gap:6px 16px;color:var(--muted);font-size:13px}.legend b{margin-right:4px} .latency{display:flex;align-items:center;gap:9px;margin:6px 0;color:var(--muted);font-size:13px}.meter{width:100px;height:6px;background:#343637;border-radius:9px;overflow:hidden}.meter span{display:block;height:100%;background:var(--gold);width:0}.detail{border-top:1px solid var(--line);padding:11px 16px}.detail p{min-height:22px}.badge{font-size:13px;color:var(--mint)}@media(max-width:650px){main{padding:12px}.filters label{width:100%}.filters select{flex:1;min-width:0}.legend{font-size:12px}.diagnostics{padding:10px}}
-.scrub.deployment{height:114px}
-</style>
-<style>
-main{height:100dvh;max-width:1680px;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:7px;padding:clamp(8px,1vw,16px);overflow:hidden}
-header{margin:0}h1{font-size:clamp(18px,2vw,28px)}#summary{font-size:12px}.filters{margin:0;flex-wrap:nowrap;min-width:0}.filters label{font-size:12px;min-width:0}.filters select{max-width:100%;min-width:0}.rec{flex:1}.rec select{width:100%}select,button{font-size:13px;padding:5px 8px}
-.top{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px;min-height:0}.film,.diagram{min-height:0;display:flex;flex-direction:column}.heading{padding:6px 12px}.heading h2{font-size:16px}.stage{flex:1;min-height:0;aspect-ratio:auto;display:grid;place-items:center;container-type:size}.picture{position:relative;width:min(100cqw,213.33cqh);aspect-ratio:1280/600;overflow:hidden}.picture video{width:100%;height:auto}.diagram{padding:8px 12px}.diagram svg{width:100%;flex:1;min-height:0}.instruction{font-size:14px}.sub,#note{font-size:12px;min-height:16px}.diagnostics{padding:5px 12px}.controls{margin:3px 0}.latency{margin:2px 0}.legend{font-size:12px}.scrub.deployment{height:102px}
-.node rect{fill:#20282c;stroke:currentColor;stroke-width:1.5}.node text{fill:var(--text);font:600 14px system-ui}.node text.minor{fill:var(--muted);font:12px system-ui}.node.active rect{fill:currentColor;fill-opacity:.26;stroke-width:3;filter:drop-shadow(0 0 5px currentColor)}.wire{stroke:#64737b;stroke-width:2;fill:none}.wireLabel{fill:#b4c1c5;font:11px system-ui}.dot{stroke:#101416;stroke-width:1.5}#note{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#star[aria-pressed=true]{color:var(--gold)}
-.picture.bench-picture{width:100%;height:100%;aspect-ratio:auto}.bench-picture video{height:100%;object-fit:contain}#wrist[hidden]{display:none}@media(max-height:690px){main{gap:4px;padding:6px}.heading{padding:3px 9px}.scrub.deployment{height:98px}.diagram{padding:5px 9px}.controls{margin:0}.legend{font-size:11px}}
-@media(max-width:850px){.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.filters label{width:auto}.filters select{width:100%}.legend{gap:2px 5px}}
-</style><main><header><h1>GR00T 2 rollout viewer</h1><span id="summary" role="status">Loading recordings…</span></header>
-<div class="filters"><label>Collection <select id="collection"><option value="deployment">Simulation · deployment timing</option><option value="original">Simulation · original</option><option value="bench">Real bench</option></select></label>
-<label>Task <select id="family"><option value="">All types</option></select></label><label>Result <select id="outcome"><option value="">All results</option><option value="true">Succeeded</option><option value="false">Unsuccessful</option></select></label>
-<label class="rec">Recording <select id="recording"></select></label><label>Favourites <select id="favourites" style="width:9em"><option value="">Choose…</option></select></label><button id="star" aria-pressed="false">☆ Save</button></div>
-<div class="top"><section class="panel film"><div class="heading"><button type="button" id="wristToggle" hidden aria-pressed="false" style="float:right">Show wrist</button><h2 id="task"></h2><span class="badge" id="result"></span></div><div class="stage"><div class="picture"><video id="video" playsinline preload="metadata"></video></div><video id="wrist" muted playsinline preload="none" hidden style="inset:auto 4px 4px auto;width:36%;height:36%;object-fit:contain;background:#080a0c;pointer-events:none"></video><button id="stagePlay" aria-label="Play or pause recording"></button><div id="end" class="end" hidden><strong id="endTitle"></strong><p id="endDetails"></p></div></div></section>
-<section class="panel diagram"><h2>Architecture</h2><svg id="network" viewBox="0 0 380 242" role="img" aria-label="S2 issues a step, S1 sends motion commands to S0, and a trigger wakes S2">
-<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#8c9da4"/></marker></defs>
-<g class="wire" marker-end="url(#arrow)"><path id="stepWire" d="M118 55 V102"/><path id="chunkWire" d="M118 150 V194"/><path id="wakeWire" d="M300 102 V31 H215"/></g><g class="wireLabel"><text x="129" y="82">Step instruction</text><text x="129" y="176">Timestamped commands</text><text x="307" y="70">Wake S2</text></g>
-<g id="s2" class="node" color="#c49bff"><rect x="20" y="8" width="194" height="47" rx="8"/><text x="32" y="29">S2 · Kimi</text><text class="minor" x="32" y="46">Language guidance</text></g>
-<g id="s1" class="node" color="#5bc7f2"><rect x="20" y="103" width="194" height="47" rx="8"/><text x="32" y="124">S1 · InternW0</text><text class="minor" x="32" y="141">Cameras + joint state</text></g>
-<g id="s0" class="node" color="#78e5b5"><rect x="20" y="195" width="194" height="45" rx="8"/><text x="32" y="215">S0 · SO-101</text><text class="minor" x="32" y="232">Command buffer + controller</text></g>
-<g id="rule" class="node" color="#fa8d81"><rect x="233" y="103" width="140" height="47" rx="8"/><text x="243" y="124">Wake rules</text><text id="ruleName" class="minor" x="243" y="141">Waiting</text></g>
-<circle id="stepDot" r="5" fill="#c49bff" class="dot"/><circle id="chunkDot" r="5" fill="#5bc7f2" class="dot"/><circle id="wakeDot" r="5" fill="#fa8d81" class="dot"/></svg><div id="instruction" class="instruction"></div><div id="sub" class="sub"></div><p id="note"></p></section></div>
-<section class="panel diagnostics"><div class="controls"><button id="play" type="button">Play</button><input type="range" id="seek" min="0" step=".033333" value="0" aria-label="Seek through recording"><output id="time"></output><label>Speed <select id="speed"><option>.5</option><option selected>1</option><option>1.5</option><option>2</option></select>×</label></div>
-<canvas class="scrub" id="timeline" tabindex="0" aria-label="Event timeline. Click to seek or use arrow keys."></canvas>
-<div class="legend" id="legacyLegend"><span><b style="color:var(--blue)">│</b>Motion batch delivered</span><span><b style="color:var(--purple)">▼</b>Kimi display pause starts</span><span><b style="color:var(--mint)">▲</b>Display pause ends</span><span><b>│</b>Playhead</span></div>
-<div class="legend" id="liveLegend" style="display:none"><span><b style="color:var(--purple)">▼</b>Kimi starts</span><span><b style="color:var(--purple)">▲</b>Kimi responds</span><span><b style="color:var(--blue)">▬</b>InternW0 request to arrival</span><span><b style="color:var(--mint)">▬</b>Applying commands</span><span><b style="color:var(--gold)">▬</b>Controller holds</span><span><b style="color:#fa8d81">◆</b>Step trigger</span></div>
-<div class="latency"><div class="meter" aria-hidden="true"><span id="latencyBar"></span></div><span id="latency"></span></div>
-</section>
-</main>
-<script type="module">
-const byId = id => document.getElementById(id);
-const video=byId('video'), timeline=byId('timeline'), record=byId('recording'), seek=byId('seek');
-const family=byId('family'), outcome=byId('outcome'), end=byId('end');
-const params=new URLSearchParams(location.search);
-const collections={deployment:'catalog-deployment.json',original:'catalog.json',bench:'catalog-bench.json'};
-let selected=Object.hasOwn(collections,params.get('set'))?params.get('set'):'deployment', loadGeneration=0;
-let favourites=[];
-try{const saved=JSON.parse(localStorage.getItem('groot:favourites')||'[]');if(Array.isArray(saved))favourites=saved;}catch{}
-function favoriteMenu(){
-  byId('favourites').replaceChildren(option('',favourites.length?'Choose…':'None saved'),...favourites.map(f=>option(JSON.stringify([f.set,f.id]),f.title)));
-  const saved=trial&&favourites.some(f=>f.set===selected&&String(f.id)===String(trial.id));
-  byId('star').disabled=!trial;byId('star').setAttribute('aria-pressed',String(Boolean(saved)));label('star',saved?'★ Saved':'☆ Save');
-}
-const decisions={advance:'Start the next step',redo:'Try this step again',replan:'Change the plan',finish:'Finish'};
-const split={seen:'Seen objects',unseen_seen_class:'Unseen objects, seen classes',unseen_unseen_class:'Unseen classes'};
-const label = (id, value) => { const node=byId(id); if(node.textContent!==value) node.textContent=value; };
-const sec = t => Math.max(0,t).toFixed(1)+' s';
-let catalog=[], trial, windowStart=0, windowSize=20, request=0;
-function option(value,text){return new Option(text,value);}
-function applyFilters(want){
-  const list=catalog.filter(x=>(!family.value||x.family===family.value)&&(!outcome.value||String(x.success)===outcome.value));
-  record.replaceChildren(...list.map(x=>option(x.id,`Trial ${String(x.id).padStart(3,'0')} · ${x.family}`)));
-  if(list.some(x=>String(x.id)===String(want))) record.value=String(want);
-  if(list.length) load(list.find(x=>String(x.id)===record.value));
-  else {trial=null;byId('wrist').pause();byId('wrist').hidden=true;byId('wristToggle').hidden=true;video.removeAttribute('src');video.load();end.hidden=true;label('task','No matching recordings');label('result','');label('instruction','');label('sub','');label('note','');label('latency','');label('time','');byId('latencyBar').style.width='0';timeline.getContext('2d').clearRect(0,0,timeline.width,timeline.height);byId('play').disabled=true;seek.disabled=true;byId('network').style.visibility='hidden';}
-  favoriteMenu();
-}
-function load(x){
-  if(x===trial) return;
-  trial=x;const wrist=byId('wrist');wrist.pause();wrist.hidden=true;wrist.removeAttribute('src');wrist.load();byId('wristToggle').hidden=!x.wristVideo;byId('wristToggle').setAttribute('aria-pressed','false');label('wristToggle','Show wrist');document.querySelector('.picture').classList.toggle('bench-picture',selected==='bench');byId('network').style.visibility='visible';favoriteMenu();video.src=x.video; video.load(); byId('play').disabled=false;seek.disabled=false;seek.max=x.duration;
-  label('task',x.task); label('result',`Trial ${x.id} · ${split[x.split]||x.split||selected} · ${x.outcome}`);
-  end.dataset.pass=x.success; label('endTitle',x.outcome);label('endDetails',`Trial ${x.id} · ${sec(x.sim??x.duration)} ${selected==='bench'?'elapsed':'simulated'}`);
-  const url=new URL(location.href);url.searchParams.set('set',selected);url.searchParams.set('trial',x.id);history.replaceState(null,'',url);
-  draw();
-}
-function latest(items,t,key='time'){
-  for(let i=items.length-1;i>=0;i--) if(items[i][key]<=t+0.01)return items[i];
-}
-function draw(){
-  if(!trial)return;
-  const t=video.currentTime||0, d=video.duration||trial.duration;
-  const width=timeline.clientWidth, height=timeline.clientHeight, scale=devicePixelRatio||1;
-  const inset=trial.deployment?46:9;
-  if(!width)return;
-  if(timeline.width!==Math.round(width*scale)||timeline.height!==Math.round(height*scale)){
-    timeline.width=Math.round(width*scale);timeline.height=Math.round(height*scale);
-  }
-  const g=timeline.getContext('2d');g.setTransform(scale,0,0,scale,0,0);g.clearRect(0,0,width,height);
-  windowSize=Math.min(20,d);windowStart=Math.max(0,Math.min(d-windowSize,t-windowSize+.4));
-  const x = v => inset+(v-windowStart)/windowSize*(width-inset-9);
-  const until=windowStart+windowSize;
-  const bottom=trial.deployment?90:37;
-  g.fillStyle='#111719';g.fillRect(inset,9,width-inset-9,bottom-9);
-  const visible=v=>v>=windowStart&&v<=until;
-  g.font='11px system-ui';
-  for(let second=Math.ceil(windowStart);second<=until;second++){
-    g.fillStyle=second%5===0?'#54616a':'#313a40';g.fillRect(x(second),bottom-5,1,6);
-    if(second%5===0&&x(second)<width-24){g.fillStyle='#a6b6bd';g.fillText(second+'s',x(second),bottom+17);}
-  }
-  function interval(start,stop,y,color){
-    if(stop<windowStart||start>until)return;
-    const left=x(Math.max(start,windowStart));
-    g.fillStyle=color;g.fillRect(left,y,Math.max(1,x(Math.min(stop,until))-left),10);
-  }
-  function mark(at,y,color){
-    if(!visible(at))return;
-    g.fillStyle=color;g.fillRect(x(at),y,1.7,14);
-  }
-  if(trial.deployment){
-    g.fillStyle='#a6b6bd';
-    for(const [name,y] of [['S2',22],['S1',47],['S0',72]])g.fillText(name,8,y);
-    for(const c of trial.chunks){
-      if(c.start!=null){interval(c.start,c.time,37,'#2988ac');mark(c.start,35,'#a6def4');}
-      mark(c.time,35,c.accepted?'#5bc7f2':'#fa8d81');
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GR00T 2 rollout viewer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101416;
+      --panel: #181f22;
+      --line: #303c40;
+      --text: #eaf1ef;
+      --muted: #a6b6bd;
+      --blue: #5bc7f2;
+      --purple: #c49bff;
+      --mint: #78e5b5;
+      --gold: #f1b856;
     }
-    for(const c of trial.pending||[]){interval(c.start,c.end??d,37,'#43545e');mark(c.start,35,'#a6def4');}
-    const statuses=trial.controller||[];
-    statuses.forEach((s,i)=>{
-      interval(s.time,statuses[i+1]?.time??d,62,
-        s.status==='tracking'?'#78e5b5':s.status==='faulted'?'#fa8d81':'#f1b856');
-      if(s.chunk!=null)mark(s.time,60,'#d4ffeb');
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font:
+        15px/1.45 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1280px;
+      margin: auto;
+      padding: 24px;
+    }
+    header,
+    .controls,
+    .legend {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header {
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(23px, 4vw, 34px);
+      margin: 0;
+    }
+    h2 {
+      font-size: 17px;
+      margin: 0;
+    }
+    p {
+      margin: 4px 0;
+      color: var(--muted);
+    }
+    a {
+      color: var(--mint);
+    }
+    button,
+    select {
+      font: inherit;
+      background: #20292d;
+      color: var(--text);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 7px 10px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible,
+    canvas:focus-visible {
+      outline: 2px solid var(--mint);
+      outline-offset: 3px;
+    }
+    label {
+      color: var(--muted);
+    }
+    .filters {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .filters label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--panel);
+    }
+    .heading {
+      padding: 12px 16px;
+    }
+    .stage {
+      position: relative;
+      aspect-ratio: 1280/600;
+      background: #0b0e10;
+      overflow: hidden;
+    }
+    .stage video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .stage button {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      border: 0;
+    }
+    .stage button:focus-visible {
+      outline-offset: -4px;
+    }
+    .end {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      pointer-events: none;
+      background: #101416e8;
+    }
+    .end[hidden] {
+      display: none;
+    }
+    .end strong {
+      font-size: clamp(22px, 5vw, 58px);
+    }
+    .end[data-pass="true"] strong {
+      color: var(--mint);
+    }
+    .end[data-pass="false"] strong {
+      color: #ffd293;
+    }
+    .diagnostics {
+      padding: 12px 16px;
+    }
+    .instruction {
+      font-size: 17px;
+      font-weight: 650;
+    }
+    .sub {
+      min-height: 22px;
+      color: var(--muted);
+    }
+    .controls {
+      margin: 9px 0;
+    }
+    .controls input {
+      flex: 1;
+      min-width: 110px;
+      accent-color: var(--mint);
+    }
+    output {
+      min-width: 110px;
+      font-variant-numeric: tabular-nums;
+    }
+    .scrub {
+      width: 100%;
+      height: 62px;
+      display: block;
+      cursor: ew-resize;
+      touch-action: none;
+    }
+    .legend {
+      gap: 6px 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .legend b {
+      margin-right: 4px;
+    }
+    .latency {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 6px 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .meter {
+      width: 100px;
+      height: 6px;
+      background: #343637;
+      border-radius: 9px;
+      overflow: hidden;
+    }
+    .meter span {
+      display: block;
+      height: 100%;
+      background: var(--gold);
+      width: 0;
+    }
+    .detail {
+      border-top: 1px solid var(--line);
+      padding: 11px 16px;
+    }
+    .detail p {
+      min-height: 22px;
+    }
+    .badge {
+      font-size: 13px;
+      color: var(--mint);
+    }
+    @media (max-width: 650px) {
+      main {
+        padding: 12px;
+      }
+      .filters label {
+        width: 100%;
+      }
+      .filters select {
+        flex: 1;
+        min-width: 0;
+      }
+      .legend {
+        font-size: 12px;
+      }
+      .diagnostics {
+        padding: 10px;
+      }
+    }
+    .scrub.deployment {
+      height: 114px;
+    }
+  </style>
+  <style>
+    main {
+      height: 100dvh;
+      max-width: 1680px;
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      gap: 7px;
+      padding: clamp(8px, 1vw, 16px);
+      overflow: hidden;
+    }
+    header {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(18px, 2vw, 28px);
+    }
+    #summary {
+      font-size: 12px;
+    }
+    .filters {
+      margin: 0;
+      flex-wrap: nowrap;
+      min-width: 0;
+    }
+    .filters label {
+      font-size: 12px;
+      min-width: 0;
+    }
+    .filters select {
+      max-width: 100%;
+      min-width: 0;
+    }
+    .rec {
+      flex: 1;
+    }
+    .rec select {
+      width: 100%;
+    }
+    select,
+    button {
+      font-size: 13px;
+      padding: 5px 8px;
+    }
+    .top {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      gap: 8px;
+      min-height: 0;
+    }
+    .film,
+    .diagram {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .heading {
+      padding: 6px 12px;
+    }
+    .heading h2 {
+      font-size: 16px;
+    }
+    .stage {
+      flex: 1;
+      min-height: 0;
+      aspect-ratio: auto;
+      display: grid;
+      place-items: center;
+      container-type: size;
+    }
+    .picture {
+      position: relative;
+      width: min(100cqw, 213.33cqh);
+      aspect-ratio: 1280/600;
+      overflow: hidden;
+    }
+    .picture video {
+      width: 100%;
+      height: auto;
+    }
+    .diagram {
+      padding: 8px 12px;
+    }
+    .diagram svg {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+    }
+    .instruction {
+      font-size: 14px;
+    }
+    .sub,
+    #note {
+      font-size: 12px;
+      min-height: 16px;
+    }
+    .diagnostics {
+      padding: 5px 12px;
+    }
+    .controls {
+      margin: 3px 0;
+    }
+    .latency {
+      margin: 2px 0;
+    }
+    .legend {
+      font-size: 12px;
+    }
+    .scrub.deployment {
+      height: 102px;
+    }
+    .node rect {
+      fill: #20282c;
+      stroke: currentColor;
+      stroke-width: 1.5;
+    }
+    .node text {
+      fill: var(--text);
+      font: 600 14px system-ui;
+    }
+    .node text.minor {
+      fill: var(--muted);
+      font: 12px system-ui;
+    }
+    .node.active rect {
+      fill: currentColor;
+      fill-opacity: 0.26;
+      stroke-width: 3;
+      filter: drop-shadow(0 0 5px currentColor);
+    }
+    .wire {
+      stroke: #64737b;
+      stroke-width: 2;
+      fill: none;
+    }
+    .wireLabel {
+      fill: #b4c1c5;
+      font: 11px system-ui;
+    }
+    .dot {
+      stroke: #101416;
+      stroke-width: 1.5;
+    }
+    #note {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #star[aria-pressed="true"] {
+      color: var(--gold);
+    }
+    .picture.bench-picture {
+      width: 100%;
+      height: 100%;
+      aspect-ratio: auto;
+    }
+    .bench-picture video {
+      height: 100%;
+      object-fit: contain;
+    }
+    #wrist[hidden] {
+      display: none;
+    }
+    .filters {
+      display: grid;
+      grid-template-columns: minmax(140px, 1.45fr) minmax(85px, 0.85fr) minmax(
+          100px,
+          0.85fr
+        ) minmax(120px, 1.25fr) minmax(126px, 1fr) auto;
+    }
+    .filters select {
+      flex: 1;
+      width: 0;
+    }
+    .filters label {
+      white-space: nowrap;
+    }
+    .scrub.deployment {
+      height: 112px;
+    }
+    @media (max-height: 690px) {
+      main {
+        gap: 4px;
+        padding: 6px;
+      }
+      .heading {
+        padding: 3px 9px;
+      }
+      .scrub.deployment {
+        height: 112px;
+      }
+      .diagram {
+        padding: 5px 9px;
+      }
+      .controls {
+        margin: 0;
+      }
+      .legend {
+        font-size: 11px;
+      }
+    }
+    @media (max-width: 850px) {
+      .filters {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .filters label {
+        width: auto;
+      }
+      .filters select {
+        width: 100%;
+      }
+      .legend {
+        gap: 2px 5px;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <h1>GR00T 2 rollout viewer</h1>
+      <span id="summary" role="status">Loading recordings…</span>
+    </header>
+    <div class="filters">
+      <label
+        >Collection
+        <select id="collection">
+          <option value="deployment">Simulation · deployment timing</option>
+          <option value="original">Simulation · original</option>
+          <option value="bench">Real bench</option>
+        </select></label
+      >
+      <label
+        >Task
+        <select id="family">
+          <option value="">All types</option>
+        </select></label
+      ><label
+        >Result
+        <select id="outcome">
+          <option value="">All results</option>
+          <option value="true">Succeeded</option>
+          <option value="false">Unsuccessful</option>
+        </select></label
+      >
+      <label class="rec"
+        >Recording
+        <select id="recording"></select></label
+      ><label
+        >Favourites
+        <select id="favourites" style="width: 9em">
+          <option value="">Choose…</option>
+        </select></label
+      ><button id="star" aria-pressed="false">☆ Save</button>
+    </div>
+    <div class="top">
+      <section class="panel film">
+        <div class="heading">
+          <button
+            type="button"
+            id="wristToggle"
+            hidden
+            aria-pressed="false"
+            style="float: right"
+          >
+            Show wrist
+          </button>
+          <h2 id="task"></h2>
+          <span class="badge" id="result"></span>
+        </div>
+        <div class="stage">
+          <div class="picture">
+            <video id="video" playsinline preload="metadata"></video>
+          </div>
+          <video
+            id="wrist"
+            muted
+            playsinline
+            preload="none"
+            hidden
+            style="
+              inset: auto 4px 4px auto;
+              width: 36%;
+              height: 36%;
+              object-fit: contain;
+              background: #080a0c;
+              pointer-events: none;
+            "
+          ></video
+          ><button id="stagePlay" aria-label="Play or pause recording"></button>
+          <div id="end" class="end" hidden>
+            <strong id="endTitle"></strong>
+            <p id="endDetails"></p>
+          </div>
+        </div>
+      </section>
+      <section class="panel diagram">
+        <h2>Architecture</h2>
+        <svg
+          id="network"
+          viewBox="0 0 380 242"
+          role="img"
+          aria-label="S2 issues a step, S1 sends motion commands to S0, and a trigger wakes S2"
+        >
+          <defs>
+            <marker
+              id="arrow"
+              markerWidth="7"
+              markerHeight="7"
+              refX="6"
+              refY="3"
+              orient="auto"
+            >
+              <path d="M0 0 L6 3 L0 6" fill="none" stroke="#8c9da4" />
+            </marker>
+          </defs>
+          <g class="wire" marker-end="url(#arrow)">
+            <path id="stepWire" d="M118 55 V102" />
+            <path id="chunkWire" d="M118 150 V194" />
+            <path id="wakeWire" d="M300 102 V31 H215" />
+          </g>
+          <g class="wireLabel">
+            <text x="129" y="82">Step instruction</text>
+            <text x="129" y="176">Timestamped commands</text>
+            <text x="307" y="70">Wake S2</text>
+          </g>
+          <g id="s2" class="node" color="#c49bff">
+            <rect x="20" y="8" width="194" height="47" rx="8" />
+            <text x="32" y="29">S2 · Kimi</text>
+            <text class="minor" x="32" y="46">Language guidance</text>
+          </g>
+          <g id="s1" class="node" color="#5bc7f2">
+            <rect x="20" y="103" width="194" height="47" rx="8" />
+            <text x="32" y="124">S1 · InternW0</text>
+            <text class="minor" x="32" y="141">Cameras + joint state</text>
+          </g>
+          <g id="s0" class="node" color="#78e5b5">
+            <rect x="20" y="195" width="194" height="45" rx="8" />
+            <text x="32" y="215">S0 · SO-101</text>
+            <text class="minor" x="32" y="232">
+              Command buffer + controller
+            </text>
+          </g>
+          <g id="rule" class="node" color="#fa8d81">
+            <rect x="233" y="103" width="140" height="47" rx="8" />
+            <text x="243" y="124">Wake rules</text>
+            <text id="ruleName" class="minor" x="243" y="141">Waiting</text>
+          </g>
+          <circle id="stepDot" r="5" fill="#c49bff" class="dot" />
+          <circle id="chunkDot" r="5" fill="#5bc7f2" class="dot" />
+          <circle id="wakeDot" r="5" fill="#fa8d81" class="dot" />
+        </svg>
+        <div id="instruction" class="instruction"></div>
+        <div id="sub" class="sub"></div>
+        <p id="note"></p>
+      </section>
+    </div>
+    <section class="panel diagnostics">
+      <div class="controls">
+        <button id="play" type="button">Play</button
+        ><input
+          type="range"
+          id="seek"
+          min="0"
+          step=".033333"
+          value="0"
+          aria-label="Seek through recording"
+        /><output id="time"></output
+        ><label
+          >Speed
+          <select id="speed">
+            <option>.5</option>
+            <option selected>1</option>
+            <option>1.5</option>
+            <option>2</option></select
+          >×</label
+        >
+      </div>
+      <canvas
+        class="scrub"
+        id="timeline"
+        tabindex="0"
+        aria-label="Event timeline. Click to seek or use arrow keys."
+      ></canvas>
+      <div class="legend" id="legacyLegend">
+        <span><b style="color: var(--blue)">│</b>Motion batch delivered</span
+        ><span
+          ><b style="color: var(--purple)">▼</b>Kimi display pause starts</span
+        ><span><b style="color: var(--mint)">▲</b>Display pause ends</span
+        ><span><b>│</b>Playhead</span>
+      </div>
+      <div class="legend" id="liveLegend" style="display: none">
+        <span><b style="color: var(--purple)">▼</b>Kimi starts</span
+        ><span><b style="color: var(--purple)">▲</b>Kimi responds</span
+        ><span
+          ><b style="color: var(--blue)">▬</b>InternW0 request to arrival</span
+        ><span><b style="color: var(--mint)">▬</b>Applying commands</span
+        ><span><b style="color: var(--gold)">▬</b>Controller holds</span
+        ><span><b style="color: #fa8d81">◆</b>Step trigger</span>
+      </div>
+      <div class="latency">
+        <div class="meter" aria-hidden="true">
+          <span id="latencyBar"></span>
+        </div>
+        <span id="latency"></span>
+      </div>
+    </section>
+  </main>
+  <script type="module">
+    const byId = (id) => document.getElementById(id);
+    const video = byId("video"),
+      timeline = byId("timeline"),
+      record = byId("recording"),
+      seek = byId("seek");
+    const family = byId("family"),
+      outcome = byId("outcome"),
+      end = byId("end");
+    const params = new URLSearchParams(location.search);
+    const collections = {
+      deployment: "catalog-deployment.json",
+      original: "catalog.json",
+      bench: "catalog-bench.json",
+    };
+    let selected = Object.hasOwn(collections, params.get("set"))
+        ? params.get("set")
+        : "deployment",
+      loadGeneration = 0;
+    const curatedTrials = [7, 20, 18];
+    let favourites = [],
+      userFavourites = false;
+    try {
+      const raw = localStorage.getItem("groot:favourites");
+      if (raw) {
+        const saved = JSON.parse(raw);
+        if (Array.isArray(saved)) {
+          favourites = saved;
+          userFavourites = true;
+        }
+      }
+    } catch {}
+    function favoriteMenu() {
+      byId("favourites").replaceChildren(
+        option("", favourites.length ? "Choose…" : "None saved"),
+        ...favourites.map((f) =>
+          option(JSON.stringify([f.set, f.id]), f.title),
+        ),
+      );
+      const saved =
+        trial &&
+        favourites.some(
+          (f) => f.set === selected && String(f.id) === String(trial.id),
+        );
+      byId("star").disabled = !trial;
+      byId("star").setAttribute("aria-pressed", String(Boolean(saved)));
+      label("star", saved ? "★ Saved" : "☆ Save");
+    }
+    const decisions = {
+      advance: "Start the next step",
+      redo: "Try this step again",
+      replan: "Change the plan",
+      finish: "Finish",
+    };
+    const split = {
+      seen: "Seen objects",
+      unseen_seen_class: "Unseen objects, seen classes",
+      unseen_unseen_class: "Unseen classes",
+    };
+    const label = (id, value) => {
+      const node = byId(id);
+      if (node.textContent !== value) node.textContent = value;
+    };
+    const sec = (t) => Math.max(0, t).toFixed(1) + " s";
+    let catalog = [],
+      trial,
+      windowStart = 0,
+      windowSize = 20,
+      request = 0;
+    function option(value, text) {
+      return new Option(text, value);
+    }
+    function applyFilters(want) {
+      const list = catalog.filter(
+        (x) =>
+          (!family.value || x.family === family.value) &&
+          (!outcome.value || String(x.success) === outcome.value),
+      );
+      record.replaceChildren(
+        ...list.map((x) =>
+          option(x.id, `Trial ${String(x.id).padStart(3, "0")} · ${x.family}`),
+        ),
+      );
+      if (list.some((x) => String(x.id) === String(want)))
+        record.value = String(want);
+      if (list.length) load(list.find((x) => String(x.id) === record.value));
+      else {
+        trial = null;
+        byId("wrist").pause();
+        byId("wrist").hidden = true;
+        byId("wristToggle").hidden = true;
+        video.removeAttribute("src");
+        video.load();
+        end.hidden = true;
+        label("task", "No matching recordings");
+        label("result", "");
+        label("instruction", "");
+        label("sub", "");
+        label("note", "");
+        label("latency", "");
+        label("time", "");
+        byId("latencyBar").style.width = "0";
+        timeline
+          .getContext("2d")
+          .clearRect(0, 0, timeline.width, timeline.height);
+        byId("play").disabled = true;
+        seek.disabled = true;
+        byId("network").style.visibility = "hidden";
+      }
+      favoriteMenu();
+    }
+    function load(x) {
+      if (x === trial) return;
+      trial = x;
+      const wrist = byId("wrist");
+      wrist.pause();
+      wrist.hidden = true;
+      wrist.style.visibility = "hidden";
+      wrist.removeAttribute("src");
+      wrist.load();
+      byId("wristToggle").hidden = !x.wristVideo;
+      byId("wristToggle").setAttribute("aria-pressed", "false");
+      label("wristToggle", "Show wrist");
+      document
+        .querySelector(".picture")
+        .classList.toggle("bench-picture", selected === "bench");
+      byId("network").style.visibility = "visible";
+      favoriteMenu();
+      video.src = x.video;
+      video.load();
+      byId("play").disabled = false;
+      seek.disabled = false;
+      seek.max = x.duration;
+      label("task", x.task);
+      label(
+        "result",
+        `Trial ${x.id} · ${split[x.split] || x.split || selected} · ${x.outcome}`,
+      );
+      end.dataset.pass = x.success;
+      label("endTitle", x.outcome);
+      label(
+        "endDetails",
+        `Trial ${x.id} · ${sec(x.sim ?? x.duration)} ${selected === "bench" ? "elapsed" : "simulated"}`,
+      );
+      const url = new URL(location.href);
+      url.searchParams.set("set", selected);
+      url.searchParams.set("trial", x.id);
+      history.replaceState(null, "", url);
+      draw();
+    }
+    function latest(items, t, key = "time") {
+      for (let i = items.length - 1; i >= 0; i--)
+        if (items[i][key] <= t + 1e-7) return items[i];
+    }
+    function draw() {
+      if (!trial) return;
+      const t = video.currentTime || 0,
+        d = video.duration || trial.duration;
+      const width = timeline.clientWidth,
+        height = timeline.clientHeight,
+        scale = devicePixelRatio || 1;
+      const inset = trial.deployment ? 46 : 9;
+      if (!width || !Number.isFinite(d) || d <= 0) return;
+      if (
+        timeline.width !== Math.round(width * scale) ||
+        timeline.height !== Math.round(height * scale)
+      ) {
+        timeline.width = Math.round(width * scale);
+        timeline.height = Math.round(height * scale);
+      }
+      const g = timeline.getContext("2d");
+      g.setTransform(scale, 0, 0, scale, 0, 0);
+      g.clearRect(0, 0, width, height);
+      windowSize = Math.min(20, d);
+      windowStart = Math.max(0, Math.min(d - windowSize, t - windowSize + 0.4));
+      const x = (v) =>
+        inset + ((v - windowStart) / windowSize) * (width - inset - 9);
+      const until = windowStart + windowSize;
+      const bottom = trial.deployment ? 90 : 37;
+      g.fillStyle = "#111719";
+      g.fillRect(inset, 9, width - inset - 9, bottom - 9);
+      const visible = (v) => v >= windowStart && v <= until;
+      g.font = "11px system-ui";
+      for (let second = Math.ceil(windowStart); second <= until; second++) {
+        g.fillStyle = second % 5 === 0 ? "#54616a" : "#313a40";
+        g.fillRect(x(second), bottom - 5, 1, 6);
+        if (second % 5 === 0 && x(second) < width - 24) {
+          g.fillStyle = "#a6b6bd";
+          g.fillText(second + "s", x(second), bottom + 17);
+        }
+      }
+      function interval(start, stop, y, color) {
+        if (stop < windowStart || start > until) return;
+        const left = x(Math.max(start, windowStart));
+        g.fillStyle = color;
+        g.fillRect(left, y, Math.max(1, x(Math.min(stop, until)) - left), 10);
+      }
+      function mark(at, y, color) {
+        if (!visible(at)) return;
+        g.fillStyle = color;
+        g.fillRect(x(at), y, 1.7, 14);
+      }
+      if (trial.deployment) {
+        g.fillStyle = "#a6b6bd";
+        for (const [name, y] of [
+          ["S2", 22],
+          ["S1", 47],
+          ["S0", 72],
+        ])
+          g.fillText(name, 8, y);
+        for (const c of trial.chunks) {
+          if (c.start != null) {
+            interval(c.start, c.time, 37, "#2988ac");
+            mark(c.start, 35, "#a6def4");
+          }
+          mark(c.time, 35, c.accepted ? "#5bc7f2" : "#fa8d81");
+        }
+        for (const c of trial.pending || []) {
+          interval(c.start, c.end ?? d, 37, "#43545e");
+          mark(c.start, 35, "#a6def4");
+        }
+        const statuses = trial.controller || [];
+        statuses.forEach((s, i) => {
+          interval(
+            s.time,
+            statuses[i + 1]?.time ?? d,
+            62,
+            s.status === "tracking"
+              ? "#78e5b5"
+              : s.status === "faulted"
+                ? "#fa8d81"
+                : "#f1b856",
+          );
+          if (s.chunk != null) mark(s.time, 60, "#d4ffeb");
+        });
+        for (const e of trial.triggers || []) mark(e.time, 9, "#fa8d81");
+      } else {
+        for (const c of trial.chunks) mark(c.time, 21, "#5bc7f2");
+      }
+      function triangle(at, y, down, color) {
+        if (!visible(at)) return;
+        const p = x(at);
+        g.fillStyle = color;
+        g.beginPath();
+        g.moveTo(p - 4, y);
+        g.lineTo(p + 4, y);
+        g.lineTo(p, y + (down ? 7 : -7));
+        g.fill();
+      }
+      for (const turn of trial.turns) {
+        if (turn.end >= windowStart && turn.start <= until) {
+          g.fillStyle = "#c49bff35";
+          g.fillRect(
+            x(Math.max(turn.start, windowStart)),
+            10,
+            x(Math.min(turn.end, until)) - x(Math.max(turn.start, windowStart)),
+            10,
+          );
+        }
+        triangle(turn.start, 9, true, "#c49bff");
+        if (turn.arrived !== false)
+          triangle(
+            turn.end,
+            19,
+            false,
+            trial.deployment ? "#c49bff" : "#78e5b5",
+          );
+      }
+      g.fillStyle = "#f2f4f5";
+      g.fillRect(x(t) - 1, 4, 2, bottom);
+      seek.value = t;
+      label("time", sec(t) + " / " + sec(d));
+      const step = latest(trial.steps, t),
+        chunk = latest(trial.chunks, t),
+        turn = latest(
+          trial.turns.filter((r) => r.arrived !== false),
+          t,
+          "end",
+        );
+      const waiting = trial.turns.find((r) => t >= r.start && t < r.end);
+      label("instruction", step?.instruction || trial.task);
+      const ctrl = latest(trial.controller || [], t);
+      const wamWaiting =
+        trial.deployment &&
+        (trial.chunks.some(
+          (c) => c.start != null && t >= c.start && t < c.time,
+        ) ||
+          (trial.pending || []).some((c) => t >= c.start && t < (c.end ?? d)));
+      const trig = latest(trial.triggers || [], t);
+      const glow = (id, on) => byId(id).classList.toggle("active", Boolean(on));
+      glow("s2", waiting);
+      glow("s1", wamWaiting);
+      glow("s0", ctrl?.status === "tracking" || ctrl?.status === "holding");
+      byId("s0").setAttribute(
+        "color",
+        ctrl?.status === "tracking"
+          ? "#78e5b5"
+          : ctrl?.status === "faulted"
+            ? "#fa8d81"
+            : "#f1b856",
+      );
+      glow("rule", trig && t - trig.time < 0.6);
+      label("ruleName", trig?.type?.replaceAll("_", " ") || "Waiting");
+      function pulse(dotId, pathId, time) {
+        const dot = byId(dotId),
+          elapsed = t - time;
+        const shown = Number.isFinite(time) && elapsed >= 0 && elapsed < 0.45;
+        dot.style.display = shown ? "" : "none";
+        if (shown) {
+          const path = byId(pathId),
+            point = path.getPointAtLength(
+              (path.getTotalLength() * elapsed) / 0.45,
+            );
+          dot.setAttribute("cx", point.x);
+          dot.setAttribute("cy", point.y);
+        }
+      }
+      pulse("stepDot", "stepWire", step?.time);
+      pulse(
+        "chunkDot",
+        "chunkWire",
+        chunk?.accepted === false ? undefined : chunk?.time,
+      );
+      pulse("wakeDot", "wakeWire", trig?.time);
+      const stepLabel = step?.decision
+        ? decisions[step.decision] || step.decision
+        : "";
+      const controlLabel =
+        ctrl?.status === "tracking"
+          ? wamWaiting
+            ? "Applying commands while InternW0 predicts"
+            : "Applying commands"
+          : ctrl?.status === "faulted"
+            ? "Controller fault"
+            : wamWaiting
+              ? "Holding for InternW0"
+              : "Holding position";
+      label(
+        "sub",
+        waiting
+          ? `Kimi turn ${waiting.id} · ${trial.deployment ? "waiting for reply" : "display pause"}`
+          : [stepLabel, trial.deployment ? controlLabel : ""]
+              .filter(Boolean)
+              .join(" · "),
+      );
+      label(
+        "note",
+        turn?.note
+          ? turn.latency != null
+            ? `${turn.note} · Kimi response ${turn.latency.toFixed(2)} s`
+            : turn.note
+          : "The decision appears here when Kimi responds.",
+      );
+      label(
+        "latency",
+        chunk?.latency != null && chunk.span > 0
+          ? `InternW0 response ${chunk.latency.toFixed(2)} s · ${Math.round((100 * chunk.latency) / chunk.span)}% of the ${chunk.span.toFixed(2)} s motion batch`
+          : "InternW0 response time",
+      );
+      byId("latencyBar").style.width =
+        chunk?.latency != null && chunk.span > 0
+          ? Math.min(100, (100 * chunk.latency) / chunk.span) + "%"
+          : "0";
+      syncWrist();
+      label("play", video.ended ? "Replay" : video.paused ? "Play" : "Pause");
+      end.hidden = !video.ended;
+    }
+    function syncWrist() {
+      const w = byId("wrist");
+      if (w.hidden || !trial) return;
+      const target = video.currentTime - (trial.wristStartOffset || 0);
+      w.style.visibility =
+        target < 0 || target >= w.duration ? "hidden" : "visible";
+      if (w.readyState < 1) return;
+      const time = Math.max(0, Math.min(target, w.duration));
+      if (Math.abs(w.currentTime - time) > 0.15) w.currentTime = time;
+      w.playbackRate = video.playbackRate;
+      if (video.paused || target < 0 || target >= w.duration) w.pause();
+      else if (w.paused) w.play().catch(() => {});
+    }
+    byId("wristToggle").onclick = () => {
+      const w = byId("wrist");
+      if (!trial?.wristVideo) return;
+      w.hidden = !w.hidden;
+      if (w.hidden) w.pause();
+      else {
+        if (!w.getAttribute("src")) w.src = trial.wristVideo;
+        syncWrist();
+      }
+      byId("wristToggle").setAttribute("aria-pressed", String(!w.hidden));
+      label("wristToggle", w.hidden ? "Show wrist" : "Hide wrist");
+    };
+    byId("wrist").addEventListener("loadedmetadata", syncWrist);
+    function animate() {
+      draw();
+      if (!video.paused) request = requestAnimationFrame(animate);
+    }
+    video.addEventListener("playing", () => {
+      cancelAnimationFrame(request);
+      animate();
     });
-    for(const e of trial.triggers||[])mark(e.time,9,'#fa8d81');
-  }else{
-    for(const c of trial.chunks)mark(c.time,21,'#5bc7f2');
-  }
-  function triangle(at,y,down,color){
-    if(!visible(at))return;const p=x(at);
-    g.fillStyle=color;g.beginPath();g.moveTo(p-4,y);g.lineTo(p+4,y);g.lineTo(p,y+(down?7:-7));g.fill();
-  }
-  for(const turn of trial.turns){
-    if(turn.end>=windowStart&&turn.start<=until){
-      g.fillStyle='#c49bff35';g.fillRect(x(Math.max(turn.start,windowStart)),10,x(Math.min(turn.end,until))-x(Math.max(turn.start,windowStart)),10);
+    for (const k of [
+      "loadedmetadata",
+      "pause",
+      "ended",
+      "seeked",
+      "timeupdate",
+      "emptied",
+    ])
+      video.addEventListener(k, draw);
+    video.addEventListener("error", () =>
+      label("sub", "Could not load this recording."),
+    );
+    function toggle() {
+      if (!trial) return;
+      if (video.paused) {
+        if (video.ended) video.currentTime = 0;
+        video.play().catch(() => label("sub", "Playback could not start."));
+      } else video.pause();
     }
-    triangle(turn.start,9,true,'#c49bff');
-    if(turn.arrived!==false)triangle(turn.end,19,false,trial.deployment?'#c49bff':'#78e5b5');
-  }
-  g.fillStyle='#f2f4f5';g.fillRect(x(t)-1,4,2,bottom);
-  seek.value=t;label('time',sec(t)+' / '+sec(d));
-  const step=latest(trial.steps,t), chunk=latest(trial.chunks,t), turn=latest(trial.turns.filter(r=>r.arrived!==false),t,'end');
-  const waiting=trial.turns.find(r=>t>=r.start&&t<r.end);
-  label('instruction',step?.instruction||trial.task);
-  const ctrl=latest(trial.controller||[],t);
-  const wamWaiting=trial.deployment&&(trial.chunks.some(c=>c.start!=null&&t>=c.start&&t<c.time)||
-    (trial.pending||[]).some(c=>t>=c.start&&t<(c.end??d)));
-  const trig=latest(trial.triggers||[],t);
-  const glow=(id,on)=>byId(id).classList.toggle('active',Boolean(on));
-  glow('s2',waiting);glow('s1',wamWaiting);glow('s0',ctrl?.status==='tracking');glow('rule',trig&&t-trig.time<.6);
-  label('ruleName',trig?.type?.replaceAll('_',' ')||'Waiting');
-  function pulse(dotId,pathId,time){
-    const dot=byId(dotId),elapsed=t-time;
-    const shown=Number.isFinite(time)&&elapsed>=0&&elapsed<.45;
-    dot.style.display=shown?'':'none';
-    if(shown){const path=byId(pathId),point=path.getPointAtLength(path.getTotalLength()*elapsed/.45);dot.setAttribute('cx',point.x);dot.setAttribute('cy',point.y);}
-  }
-  pulse('stepDot','stepWire',step?.time);pulse('chunkDot','chunkWire',chunk?.accepted===false?undefined:chunk?.time);pulse('wakeDot','wakeWire',trig?.time);
-  const stepLabel=step?.decision?decisions[step.decision]||step.decision:'';
-  const controlLabel=ctrl?.status==='tracking'?(wamWaiting?'Applying commands while InternW0 predicts':'Applying commands'):
-    ctrl?.status==='faulted'?'Controller fault':wamWaiting?'Holding for InternW0':'Holding position';
-  label('sub',waiting?`Kimi turn ${waiting.id} · ${trial.deployment?'waiting for reply':'display pause'}`:
-    [stepLabel,trial.deployment?controlLabel:''].filter(Boolean).join(' · '));
-  label('note',turn?.note?(turn.latency!=null?`${turn.note} · Kimi response ${turn.latency.toFixed(2)} s`:turn.note):
-    'The decision appears here when Kimi responds.');
-  label('latency',chunk?.latency!=null&&chunk.span>0?`InternW0 response ${chunk.latency.toFixed(2)} s · ${Math.round(100*chunk.latency/chunk.span)}% of the ${chunk.span.toFixed(2)} s motion batch`:'InternW0 response time');
-  byId('latencyBar').style.width=chunk?.latency!=null&&chunk.span>0?Math.min(100,100*chunk.latency/chunk.span)+'%':'0';
-  syncWrist();
-  label('play',video.ended?'Replay':video.paused?'Play':'Pause');
-  end.hidden=!video.ended;
-}
-function syncWrist(){
-  const w=byId('wrist');if(w.hidden||!trial)return;
-  const target=video.currentTime-(trial.wristStartOffset||0);
-  w.style.visibility=target<0?'hidden':'visible';
-  if(w.readyState<1)return;
-  const time=Math.max(0,Math.min(target,w.duration));
-  if(Math.abs(w.currentTime-time)>.15)w.currentTime=time;
-  w.playbackRate=video.playbackRate;
-  if(video.paused||target<0||target>=w.duration)w.pause();else if(w.paused)w.play().catch(()=>{});
-}
-byId('wristToggle').onclick=()=>{
- const w=byId('wrist');if(!trial?.wristVideo)return;
- w.hidden=!w.hidden;
- if(w.hidden)w.pause();else{if(!w.getAttribute('src'))w.src=trial.wristVideo;syncWrist();}
- byId('wristToggle').setAttribute('aria-pressed',String(!w.hidden));label('wristToggle',w.hidden?'Show wrist':'Hide wrist');
-};
-byId('wrist').addEventListener('loadedmetadata',syncWrist);
-function animate(){draw();if(!video.paused)request=requestAnimationFrame(animate);}
-video.addEventListener('playing',()=>{cancelAnimationFrame(request);animate();});
-for(const k of ['loadedmetadata','pause','ended','seeked','timeupdate','emptied'])video.addEventListener(k,draw);
-video.addEventListener('error',()=>label('sub','This video could not load. The original is available in Drive.'));
-function toggle(){if(!trial)return;if(video.paused){if(video.ended)video.currentTime=0;video.play().catch(()=>label('sub','Playback could not start.'));}else video.pause();}
-byId('play').onclick=toggle;byId('stagePlay').onclick=toggle;
-byId('speed').onchange=e=>{video.playbackRate=Number(e.target.value);};
-function jump(t){if(!trial||!Number.isFinite(video.duration))return;video.currentTime=Math.max(0,Math.min(video.duration,t));draw();}
-seek.oninput=()=>jump(Number(seek.value));
-timeline.onpointerdown=e=>{const r=timeline.getBoundingClientRect(),inset=trial?.deployment?46:9;jump(windowStart+windowSize*(e.clientX-r.left-inset)/(r.width-inset-9));};
-timeline.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();jump(video.currentTime+(e.key==='ArrowLeft'?-1:1));}};
-new ResizeObserver(draw).observe(timeline);
-record.onchange=()=>load(catalog.find(x=>String(x.id)===record.value));
-for(const filter of [family,outcome])filter.onchange=()=>applyFilters(trial?.id);
-const collection=byId('collection');
-async function switchCollection(set,which){
-  const generation=++loadGeneration;
-  selected=set;collection.value=set;
-  const deploymentSet=set!=='original';
-  trial=null;catalog=[];applyFilters();label('summary','Loading recordings…');
-  const url=new URL(location.href);url.searchParams.set('set',set);url.searchParams.delete('trial');history.replaceState(null,'',url);
-  timeline.classList.toggle('deployment',deploymentSet);
-  byId('legacyLegend').style.display=deploymentSet?'none':'flex';byId('liveLegend').style.display=deploymentSet?'flex':'none';
-  try{
-    const response=await fetch(collections[set]);if(!response.ok&&!(set==='bench'&&response.status===404))throw Error(response.status);
-    const entries=response.ok?await response.json():[];
-    if(generation!==loadGeneration)return;
-    catalog=entries;family.replaceChildren(option('','All types'),...[...new Set(catalog.map(t=>t.family))].map(x=>option(x,x)));
-    outcome.value='';
-    label('summary',catalog.length?catalog.length+' recordings · '+catalog.filter(x=>x.success).length+' successes':'No recordings in this collection yet.');
-    applyFilters(which);
-  }catch(error){if(generation===loadGeneration)label('summary','Recording catalog unavailable.');console.error(error);}
-}
-collection.onchange=()=>switchCollection(collection.value);
-byId('star').onclick=()=>{
-  if(!trial)return;
-  const i=favourites.findIndex(f=>f.set===selected&&String(f.id)===String(trial.id));
-  if(i>=0)favourites.splice(i,1);else favourites.push({set:selected,id:trial.id,title:collection.selectedOptions[0].text+' · '+trial.id+' · '+trial.task});
-  try{localStorage.setItem('groot:favourites',JSON.stringify(favourites));}catch{}favoriteMenu();
-};
-byId('favourites').onchange=e=>{
- if(!e.target.value)return;const [set,id]=JSON.parse(e.target.value);switchCollection(set,id);
-};
-switchCollection(selected,params.get('trial'));
-</script></html>
+    byId("play").onclick = toggle;
+    byId("stagePlay").onclick = toggle;
+    byId("speed").onchange = (e) => {
+      video.playbackRate = Number(e.target.value);
+    };
+    function jump(t) {
+      if (!trial || !Number.isFinite(video.duration)) return;
+      video.currentTime = Math.max(0, Math.min(video.duration, t));
+      draw();
+    }
+    seek.oninput = () => jump(Number(seek.value));
+    timeline.onpointerdown = (e) => {
+      const r = timeline.getBoundingClientRect(),
+        inset = trial?.deployment ? 46 : 9;
+      jump(
+        windowStart +
+          (windowSize * (e.clientX - r.left - inset)) / (r.width - inset - 9),
+      );
+    };
+    timeline.onkeydown = (e) => {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        jump(video.currentTime + (e.key === "ArrowLeft" ? -1 : 1));
+      }
+    };
+    new ResizeObserver(draw).observe(timeline);
+    record.onchange = () =>
+      load(catalog.find((x) => String(x.id) === record.value));
+    for (const filter of [family, outcome])
+      filter.onchange = () => applyFilters(trial?.id);
+    const collection = byId("collection");
+    async function switchCollection(set, which) {
+      const generation = ++loadGeneration;
+      selected = set;
+      collection.value = set;
+      const deploymentSet = set !== "original";
+      trial = null;
+      catalog = [];
+      applyFilters();
+      label("summary", "Loading recordings…");
+      const url = new URL(location.href);
+      url.searchParams.set("set", set);
+      url.searchParams.delete("trial");
+      history.replaceState(null, "", url);
+      timeline.classList.toggle("deployment", deploymentSet);
+      byId("legacyLegend").style.display = deploymentSet ? "none" : "flex";
+      byId("liveLegend").style.display = deploymentSet ? "flex" : "none";
+      try {
+        const response = await fetch(collections[set]);
+        if (!response.ok && !(set === "bench" && response.status === 404))
+          throw Error(response.status);
+        const entries = response.ok ? await response.json() : [];
+        if (generation !== loadGeneration) return;
+        catalog = entries;
+        if (!userFavourites && set === "deployment") {
+          favourites = curatedTrials.flatMap((id) => {
+            const item = entries.find((x) => String(x.id) === String(id));
+            return item
+              ? [{ set, id, title: "Simulation · " + id + " · " + item.task }]
+              : [];
+          });
+        }
+        family.replaceChildren(
+          option("", "All types"),
+          ...[...new Set(catalog.map((t) => t.family))].map((x) =>
+            option(x, x),
+          ),
+        );
+        outcome.value = "";
+        label(
+          "summary",
+          catalog.length
+            ? catalog.length +
+                " recordings · " +
+                catalog.filter((x) => x.success).length +
+                " successes"
+            : "No recordings in this collection yet.",
+        );
+        applyFilters(which);
+      } catch (error) {
+        if (generation === loadGeneration)
+          label("summary", "Recording catalog unavailable.");
+        console.error(error);
+      }
+    }
+    collection.onchange = () => switchCollection(collection.value);
+    byId("star").onclick = () => {
+      if (!trial) return;
+      const i = favourites.findIndex(
+        (f) => f.set === selected && String(f.id) === String(trial.id),
+      );
+      if (i >= 0) favourites.splice(i, 1);
+      else
+        favourites.push({
+          set: selected,
+          id: trial.id,
+          title:
+            collection.selectedOptions[0].text +
+            " · " +
+            trial.id +
+            " · " +
+            trial.task,
+        });
+      userFavourites = true;
+      try {
+        localStorage.setItem("groot:favourites", JSON.stringify(favourites));
+      } catch {}
+      favoriteMenu();
+    };
+    byId("favourites").onchange = (e) => {
+      if (!e.target.value) return;
+      const [set, id] = JSON.parse(e.target.value);
+      switchCollection(set, id);
+    };
+    switchCollection(selected, params.get("trial"));
+  </script>
+</html>
