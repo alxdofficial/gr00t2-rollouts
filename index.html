@@ -536,7 +536,7 @@
         <h2>Architecture</h2>
         <svg
           id="network"
-          viewBox="0 0 380 242"
+          viewBox="0 0 464 262"
           role="img"
           aria-label="S2 issues a step, S1 sends motion commands to S0, and a trigger wakes S2"
         >
@@ -553,36 +553,46 @@
             </marker>
           </defs>
           <g class="wire" marker-end="url(#arrow)">
-            <path id="stepWire" d="M118 55 V102" />
-            <path id="chunkWire" d="M118 150 V194" />
-            <path id="wakeWire" d="M300 102 V31 H215" />
+            <path id="stepWire" d="M284 48 V95" />
+            <path id="chunkWire" d="M284 142 V187" />
+            <path id="wakeWire" d="M157 32 H205" />
+            <path d="M157 120 H205" />
+            <path d="M284 218 V234" />
           </g>
           <g class="wireLabel">
-            <text x="129" y="82">Step instruction</text>
-            <text x="129" y="176">Timestamped commands</text>
-            <text x="307" y="70">Wake S2</text>
+            <text x="164" y="25">Wake</text>
+            <text x="295" y="76">Step instruction</text>
+            <text x="295" y="169">Timestamped targets</text>
           </g>
           <g id="s2" class="node" color="#c49bff">
-            <rect x="20" y="8" width="194" height="47" rx="8" />
-            <text x="32" y="29">S2 · Kimi</text>
-            <text class="minor" x="32" y="46">Language guidance</text>
-          </g>
-          <g id="s1" class="node" color="#5bc7f2">
-            <rect x="20" y="103" width="194" height="47" rx="8" />
-            <text x="32" y="124">S1 · InternW0</text>
-            <text class="minor" x="32" y="141">Cameras + joint state</text>
-          </g>
-          <g id="s0" class="node" color="#78e5b5">
-            <rect x="20" y="195" width="194" height="45" rx="8" />
-            <text x="32" y="215">S0 · SO-101</text>
-            <text class="minor" x="32" y="232">
-              Command buffer + controller
-            </text>
+            <rect x="207" y="5" width="249" height="43" rx="6" />
+            <text x="217" y="23">S2 · Language planner</text>
+            <text class="minor" x="217" y="40">Reviews scene and current step</text>
           </g>
           <g id="rule" class="node" color="#fa8d81">
-            <rect x="233" y="103" width="140" height="47" rx="8" />
-            <text x="243" y="124">Wake rules</text>
-            <text id="ruleName" class="minor" x="243" y="141">Waiting</text>
+            <rect x="5" y="5" width="151" height="78" rx="6" />
+            <text x="14" y="22">Wake rules</text>
+            <text class="minor" x="14" y="40">Gripper release</text>
+            <text class="minor" id="stepTimeout" x="14" y="56">Step timeout</text>
+            <text id="ruleName" class="minor" x="14" y="74">Waiting</text>
+          </g>
+          <g class="node" color="#82989e">
+            <rect x="5" y="98" width="151" height="44" rx="6" />
+            <text x="14" y="116">Observations</text>
+            <text class="minor" x="14" y="133">Cameras + joint state</text>
+          </g>
+          <g id="s1" class="node" color="#5bc7f2">
+            <rect x="207" y="96" width="249" height="46" rx="6" />
+            <text x="217" y="115">S1 · InternW0</text>
+            <text class="minor" x="217" y="132">Predicts a chunk of joint targets</text>
+          </g>
+          <g class="node" color="#78e5b5">
+            <rect x="132" y="188" width="324" height="30" rx="6" />
+            <text x="143" y="208">Buffer · newest valid chunk wins</text>
+          </g>
+          <g id="s0" class="node" color="#78e5b5">
+            <rect x="132" y="235" width="324" height="25" rx="6" />
+            <text x="143" y="253">S0 · SO-101 joint controller</text>
           </g>
           <circle id="stepDot" r="5" fill="#c49bff" class="dot" />
           <circle id="chunkDot" r="5" fill="#5bc7f2" class="dot" />
@@ -623,13 +633,13 @@
       <div class="legend" id="legacyLegend">
         <span><b style="color: var(--blue)">│</b>Motion batch delivered</span
         ><span
-          ><b style="color: var(--purple)">▼</b>Kimi display pause starts</span
+          ><b style="color: var(--purple)">▼</b>S2 display pause starts</span
         ><span><b style="color: var(--mint)">▲</b>Display pause ends</span
         ><span><b>│</b>Playhead</span>
       </div>
       <div class="legend" id="liveLegend" style="display: none">
-        <span><b style="color: var(--purple)">▼</b>Kimi starts</span
-        ><span><b style="color: var(--purple)">▲</b>Kimi responds</span
+        <span><b style="color: var(--purple)">▼</b>S2 starts</span
+        ><span><b style="color: var(--purple)">▲</b>S2 responds</span
         ><span
           ><b style="color: var(--blue)">▬</b>InternW0 request to arrival</span
         ><span><b style="color: var(--mint)">▬</b>Applying commands</span
@@ -956,6 +966,7 @@
             : "#f1b856",
       );
       glow("rule", trig && t - trig.time < 0.6);
+      label("stepTimeout", selected === "bench" ? "Step timeout" : (trial.deployment ? "45 s step timeout" : "10 s step timeout"));
       label("ruleName", trig?.type?.replaceAll("_", " ") || "Waiting");
       function pulse(dotId, pathId, time) {
         const dot = byId(dotId),
@@ -996,7 +1007,7 @@
       label(
         "sub",
         waiting
-          ? `Kimi turn ${waiting.id} · ${trial.deployment ? "waiting for reply" : "display pause"}`
+          ? `S2 turn ${waiting.id} · ${trial.deployment ? "waiting for reply" : "display pause"}`
           : [
               stepLabel,
               trial.deployment
@@ -1010,9 +1021,9 @@
         "note",
         turn?.note
           ? turn.latency != null
-            ? `${turn.note} · Kimi response ${turn.latency.toFixed(2)} s`
+            ? `${turn.note} · S2 response ${turn.latency.toFixed(2)} s`
             : turn.note
-          : "The decision appears here when Kimi responds.",
+          : "The decision appears here when S2 responds.",
       );
       const pending = (trial.pending || []).find(
         (c) => t >= c.start && t < (c.end ?? d),
