@@ -563,7 +563,7 @@
           <circle id="chunkDot" r="7" fill="#5bc7f2" class="dot"/>
           <circle id="wakeDot" r="7" fill="#fa8d81" class="dot"/>
         </svg>
-        <small>Checker and scripted skills are shown for reference. Highlights follow recorded events.</small>
+        <small>Reference components: visual checker and scripted skills. The simulation runs use gripper release and step timeout.</small>
         <div id="instruction" class="instruction"></div>
         <div id="sub" class="sub"></div>
         <p id="note"></p>
@@ -916,7 +916,9 @@
           "end",
         );
       const waiting = trial.turns.find((r) => t >= r.start && t < r.end);
-      label("instruction", step?.instruction || trial.task);
+      label("instruction", step
+        ? (waiting && trial.deployment ? "Previous WAM instruction · " : "WAM instruction · ") + step.instruction
+        : "Task · " + trial.task);
       const ctrl = latest(trial.controller || [], t);
       const wamWaiting =
         trial.deployment &&
@@ -996,8 +998,8 @@
         "note",
         turn?.note
           ? turn.latency != null
-            ? `${turn.note} · S2 response ${turn.latency.toFixed(2)} s`
-            : turn.note
+            ? `Planner observation · ${turn.note} · S2 response ${turn.latency.toFixed(2)} s`
+            : `Planner observation · ${turn.note}`
           : "The decision appears here when S2 responds.",
       );
       const pending = (trial.pending || []).find(
