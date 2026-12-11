@@ -320,6 +320,11 @@
     .diagram {
       padding: 8px 12px;
     }
+    .diagram-heading { display:flex; justify-content:space-between; align-items:center; }
+    .diagram-heading button { padding:2px 7px; }
+    .diagram:fullscreen { background:#172023; }
+    .signal-boxes rect { opacity:0; }
+    .signal-boxes rect.active { opacity:1; filter:drop-shadow(0 0 4px currentColor); }
     .diagram svg {
       width: 100%;
       flex: 1;
@@ -533,71 +538,32 @@
         </div>
       </section>
       <section class="panel diagram">
-        <h2>Architecture</h2>
-        <svg
-          id="network"
-          viewBox="0 0 464 262"
-          role="img"
-          aria-label="S2 issues a step, S1 sends motion commands to S0, and a trigger wakes S2"
-        >
-          <defs>
-            <marker
-              id="arrow"
-              markerWidth="7"
-              markerHeight="7"
-              refX="6"
-              refY="3"
-              orient="auto"
-            >
-              <path d="M0 0 L6 3 L0 6" fill="none" stroke="#8c9da4" />
-            </marker>
-          </defs>
-          <g class="wire" marker-end="url(#arrow)">
-            <path id="stepWire" d="M284 48 V95" />
-            <path id="chunkWire" d="M284 142 V187" />
-            <path id="wakeWire" d="M157 32 H205" />
-            <path d="M157 120 H205" />
-            <path d="M284 218 V234" />
+        <div class="diagram-heading"><h2>Architecture</h2>
+          <button type="button" id="expandDiagram" aria-label="Expand architecture diagram">Expand</button></div>
+        <svg id="network" viewBox="45 80 1237 619" role="img" aria-label="SO-101 replica diagram from the meeting slide. Gripper release or step timeout wakes the language planner. Its instruction and observations feed InternW0. Timestamped chunks stream to a buffer and then the SO-101 joint controller.">
+          <image href="replica-diagram.png" x="45" y="80" width="1237" height="619" preserveAspectRatio="none"/>
+          <g aria-hidden="true">
+            <rect x="456" y="270" width="102" height="28" fill="#f2f2f2"/>
+            <text id="slideTimeout" x="507.5" y="291.5" text-anchor="middle" style="font:19px Arial,sans-serif;fill:#1a1a1a">Step</text>
           </g>
-          <g class="wireLabel">
-            <text x="164" y="25">Wake</text>
-            <text x="295" y="76">Step instruction</text>
-            <text x="295" y="169">Timestamped targets</text>
+          <g class="signal-boxes" fill="none" stroke="currentColor" stroke-width="5">
+            <rect id="s2" x="289" y="117" width="278" height="90" rx="8" color="#9a65ed"/>
+            <rect id="s1" x="338" y="388" width="222" height="90" rx="8" color="#009fd8"/>
+            <rect id="s0" x="338" y="575" width="222" height="69" rx="8" color="#20966b"/>
+            <rect id="releaseRule" x="122" y="263" width="139" height="62" color="#ef705c"/>
+            <rect id="timeoutRule" x="449" y="263" width="118" height="62" color="#ef705c"/>
           </g>
-          <g id="s2" class="node" color="#c49bff">
-            <rect x="207" y="5" width="249" height="43" rx="6" />
-            <text x="217" y="23">S2 · Language planner</text>
-            <text class="minor" x="217" y="40">Reviews scene and current step</text>
+          <g fill="none" stroke="none">
+            <path id="stepWire" d="M546 207 V235 H699 V325 V360 H504 V388"/>
+            <path id="chunkWire" d="M560 433 H706 V575"/>
+            <path id="releaseWire" d="M192 263 V231 H310 V207"/>
+            <path id="timeoutWire" d="M508 263 V207"/>
           </g>
-          <g id="rule" class="node" color="#fa8d81">
-            <rect x="5" y="5" width="151" height="78" rx="6" />
-            <text x="14" y="22">Wake rules</text>
-            <text class="minor" x="14" y="40">Gripper release</text>
-            <text class="minor" id="stepTimeout" x="14" y="56">Step timeout</text>
-            <text id="ruleName" class="minor" x="14" y="74">Waiting</text>
-          </g>
-          <g class="node" color="#82989e">
-            <rect x="5" y="98" width="151" height="44" rx="6" />
-            <text x="14" y="116">Observations</text>
-            <text class="minor" x="14" y="133">Cameras + joint state</text>
-          </g>
-          <g id="s1" class="node" color="#5bc7f2">
-            <rect x="207" y="96" width="249" height="46" rx="6" />
-            <text x="217" y="115">S1 · InternW0</text>
-            <text class="minor" x="217" y="132">Predicts a chunk of joint targets</text>
-          </g>
-          <g class="node" color="#78e5b5">
-            <rect x="132" y="188" width="324" height="30" rx="6" />
-            <text x="143" y="208">Buffer · newest valid chunk wins</text>
-          </g>
-          <g id="s0" class="node" color="#78e5b5">
-            <rect x="132" y="235" width="324" height="25" rx="6" />
-            <text x="143" y="253">S0 · SO-101 joint controller</text>
-          </g>
-          <circle id="stepDot" r="5" fill="#c49bff" class="dot" />
-          <circle id="chunkDot" r="5" fill="#5bc7f2" class="dot" />
-          <circle id="wakeDot" r="5" fill="#fa8d81" class="dot" />
+          <circle id="stepDot" r="7" fill="#c49bff" class="dot"/>
+          <circle id="chunkDot" r="7" fill="#5bc7f2" class="dot"/>
+          <circle id="wakeDot" r="7" fill="#fa8d81" class="dot"/>
         </svg>
+        <small>Checker and scripted skills are shown for reference. Highlights follow recorded events.</small>
         <div id="instruction" class="instruction"></div>
         <div id="sub" class="sub"></div>
         <p id="note"></p>
@@ -770,6 +736,7 @@
     function load(x) {
       if (x === trial) return;
       trial = x;
+      label("slideTimeout", selected === "bench" ? "Step" : x.deployment ? "45 s" : "10 s");
       // A winning trigger can also end the episode before the planner hears it.
       wakes = x.turns.flatMap((turn, i) => {
         if (i === 0 || turn.kind === "start") return [];
@@ -814,6 +781,11 @@
       history.replaceState(null, "", url);
       draw();
     }
+    const diagram = document.querySelector(".diagram");
+    byId("expandDiagram").onclick = () => document.fullscreenElement
+      ? document.exitFullscreen() : diagram.requestFullscreen();
+    document.addEventListener("fullscreenchange", () =>
+      label("expandDiagram", document.fullscreenElement ? "Close" : "Expand"));
     function latest(items, t, key = "time") {
       for (let i = items.length - 1; i >= 0; i--)
         if (items[i][key] <= t + 1e-7) return items[i];
@@ -965,9 +937,9 @@
             ? "#fa8d81"
             : "#f1b856",
       );
-      glow("rule", trig && t - trig.time < 0.6);
-      label("stepTimeout", selected === "bench" ? "Step timeout" : (trial.deployment ? "45 s step timeout" : "10 s step timeout"));
-      label("ruleName", trig?.type?.replaceAll("_", " ") || "Waiting");
+      const recentTrigger = trig && t - trig.time < 0.6;
+      glow("releaseRule", recentTrigger && trig.type === "gripper_release");
+      glow("timeoutRule", recentTrigger && trig.type === "timeout");
       function pulse(dotId, pathId, time) {
         const dot = byId(dotId),
           elapsed = t - time;
@@ -988,7 +960,10 @@
         "chunkWire",
         chunk?.accepted === false ? undefined : chunk?.time,
       );
-      pulse("wakeDot", "wakeWire", latest(wakes, t)?.time);
+      const wake = latest(wakes, t);
+      const ruleWires = { gripper_release: "releaseWire", timeout: "timeoutWire" };
+      const wire = ruleWires[wake?.trigger.type];
+      pulse("wakeDot", wire, wire ? wake.time : undefined);
       const stepLabel = step?.decision
         ? decisions[step.decision] || step.decision
         : "";
