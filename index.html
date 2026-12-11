@@ -1067,7 +1067,11 @@
       w.hidden = !w.hidden;
       if (w.hidden) w.pause();
       else {
-        if (!w.getAttribute("src")) w.src = trial.wristVideo;
+        if (!w.getAttribute("src")) {
+          w.preload = "auto";
+          w.src = trial.wristVideo;
+          w.load();
+        }
         syncWrist();
       }
       byId("wristToggle").setAttribute("aria-pressed", String(!w.hidden));
