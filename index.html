@@ -468,9 +468,7 @@
       <label
         >Collection
         <select id="collection">
-          <option value="deployment">Simulation · checker off</option>
           <option value="checked">Simulation · checker on</option>
-          <option value="original">Simulation · original</option>
           <option value="bench">Real bench</option>
         </select></label
       >
@@ -599,14 +597,7 @@
         tabindex="0"
         aria-label="Event timeline. Click to seek or use arrow keys."
       ></canvas>
-      <div class="legend" id="legacyLegend">
-        <span><b style="color: var(--blue)">│</b>Motion batch delivered</span
-        ><span
-          ><b style="color: var(--purple)">▼</b>S2 display pause starts</span
-        ><span><b style="color: var(--mint)">▲</b>Display pause ends</span
-        ><span><b>│</b>Playhead</span>
-      </div>
-      <div class="legend" id="liveLegend" style="display: none">
+      <div class="legend" id="liveLegend">
         <span><b style="color: var(--purple)">▼</b>S2 starts</span
         ><span><b style="color: var(--purple)">▲</b>S2 responds</span
         ><span
@@ -636,14 +627,12 @@
       end = byId("end");
     const params = new URLSearchParams(location.search);
     const collections = {
-      deployment: "catalog-deployment.json",
       checked: "catalog-checked.json",
-      original: "catalog.json",
       bench: "catalog-bench.json",
     };
     let selected = Object.hasOwn(collections, params.get("set"))
         ? params.get("set")
-        : "deployment",
+        : "checked",
       loadGeneration = 0;
     const curatedTrials = [7, 20, 18];
     let wakes = [];
@@ -654,8 +643,8 @@
       if (raw) {
         const saved = JSON.parse(raw);
         if (Array.isArray(saved)) {
-          favourites = saved;
-          userFavourites = true;
+          favourites = saved.filter((f) => f && Object.hasOwn(collections, f.set));
+          userFavourites = saved.length === 0 || favourites.length > 0;
         }
       }
     } catch {}
@@ -1164,7 +1153,6 @@
       const generation = ++loadGeneration;
       selected = set;
       collection.value = set;
-      const deploymentSet = set !== "original";
       trial = null;
       catalog = [];
       applyFilters();
@@ -1173,10 +1161,8 @@
       url.searchParams.set("set", set);
       url.searchParams.delete("trial");
       history.replaceState(null, "", url);
-      timeline.classList.toggle("deployment", deploymentSet);
+      timeline.classList.add("deployment");
       byId("checkerLegend").hidden = set !== "checked";
-      byId("legacyLegend").style.display = deploymentSet ? "none" : "flex";
-      byId("liveLegend").style.display = deploymentSet ? "flex" : "none";
       try {
         const response = await fetch(collections[set]);
         if (!response.ok && !(set === "bench" && response.status === 404))
@@ -1184,7 +1170,7 @@
         const entries = response.ok ? await response.json() : [];
         if (generation !== loadGeneration) return;
         catalog = entries;
-        if (!userFavourites && set === "deployment") {
+        if (!userFavourites && set === "checked") {
           favourites = curatedTrials.flatMap((id) => {
             const item = entries.find((x) => String(x.id) === String(id));
             return item
@@ -1244,6 +1230,6 @@
       const [set, id] = JSON.parse(e.target.value);
       switchCollection(set, id);
     };
-    switchCollection(selected, params.get("trial"));
+    switchCollection(selected, params.has("set") && params.get("set") !== selected ? null : params.get("trial"));
   </script>
 </html>
