@@ -394,10 +394,23 @@
       color: var(--gold);
     }
     .picture.bench-picture {
-      width: 100%;
-      height: 100%;
-      aspect-ratio: auto;
+      width: min(100cqw, 177.7778cqh);
+      aspect-ratio: 16 / 9;
     }
+    #jawPanel {
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 33%;
+      height: 49%;
+      padding: 2.5cqw;
+      box-sizing: border-box;
+      font-size: min(1.8cqw, 3.2cqh);
+      line-height: 1.45;
+      color: var(--muted);
+    }
+    #jawPanel strong { display: block; color: var(--mint); font-size: 2em; }
+    #jawPanel meter { width: 100%; display: block; margin-bottom: 0.5em; }
+    #jawPanel div { color: var(--gold); margin-top: .5em; }
     .bench-picture video {
       height: 100%;
       object-fit: contain;
@@ -513,6 +526,12 @@
         <div class="stage">
           <div class="picture">
             <video id="video" playsinline preload="metadata"></video>
+            <aside id="jawPanel" hidden>Gripper opening
+              <strong id="jawReading"></strong>
+              <meter id="jawMeter" min="0" max="100" aria-label="Gripper opening"></meter>
+              <span id="jawTarget"></span>
+              <div id="jointStatus"></div>
+            </aside>
           </div>
           <video
             id="wrist"
@@ -522,7 +541,9 @@
             hidden
             style="
               inset: auto 4px 4px auto;
-              width: 36%;
+              width: auto;
+              aspect-ratio: 4 / 3;
+              max-width: 36%;
               height: 36%;
               object-fit: contain;
               background: #080a0c;
@@ -539,11 +560,21 @@
       <section class="panel diagram">
         <div class="diagram-heading"><h2>Architecture</h2>
           <button type="button" id="expandDiagram" aria-label="Expand architecture diagram">Expand</button></div>
-        <svg id="network" viewBox="45 80 911 619" role="img" aria-label="SO-101 replica diagram from the meeting slide. Recorded step events wake the language planner. Its instruction and observations feed InternW0. Timestamped chunks stream to a buffer and then the SO-101 joint controller.">
+        <svg id="network" viewBox="45 80 911 619" role="img" aria-label="SO-101 replica diagram from the meeting slide. Recorded step events wake the language planner. Its instruction and observations feed the action model. Timestamped chunks stream to a buffer and then the SO-101 joint controller.">
           <image href="replica-diagram.png?v=1f36ca88" x="45" y="80" width="911" height="619" preserveAspectRatio="none"/>
           <g aria-hidden="true">
             <rect x="456" y="270" width="102" height="28" fill="#232b2f"/>
             <text id="slideTimeout" x="507.5" y="291.5" text-anchor="middle" style="font:19px Arial,sans-serif;fill:#edf1f2">Step</text>
+          </g>
+          <g id="benchModel" style="display:none" aria-hidden="true">
+            <rect x="362" y="406" width="174" height="29" fill="#2e445a"/>
+            <text id="modelName" x="449" y="429" text-anchor="middle" style="font:bold 19px Arial,sans-serif;fill:#edf1f2"></text>
+          </g>
+          <g id="fixedMode" style="display:none" aria-hidden="true">
+            <rect x="45" y="80" width="911" height="284" fill="#172023" opacity=".95"/>
+            <text x="500" y="198" text-anchor="middle" style="font:bold 27px Arial,sans-serif;fill:#edf1f2">Fixed task instruction</text>
+            <text x="500" y="236" text-anchor="middle" style="font:21px Arial,sans-serif;fill:#a6b6bd">Planner and checker off</text>
+            <path d="M504 261 V383" stroke="#a6b6bd" stroke-width="3"/>
           </g>
           <g class="signal-boxes" fill="none" stroke="currentColor" stroke-width="5">
             <rect id="s2" x="289" y="117" width="278" height="90" rx="8" color="#9a65ed"/>
@@ -601,7 +632,7 @@
         <span><b style="color: var(--purple)">▼</b>S2 starts</span
         ><span><b style="color: var(--purple)">▲</b>S2 responds</span
         ><span
-          ><b style="color: var(--blue)">▬</b>InternW0 request to arrival</span
+          ><b style="color: var(--blue)">▬</b><span id="wamLegend">InternW0</span> request to arrival</span
         ><span><b style="color: var(--mint)">▬</b>Applying commands</span
         ><span><b style="color: var(--gold)">▬</b>Controller holds</span
         ><span><b style="color: #fa8d81">◆</b>Step trigger</span
@@ -688,6 +719,7 @@
     function option(value, text) {
       return new Option(text, value);
     }
+    const benchLabel = x => x.policy + (x.standalone ? " alone" : " + GR00T 2");
     function applyFilters(want) {
       const list = catalog.filter(
         (x) =>
@@ -696,7 +728,7 @@
       );
       record.replaceChildren(
         ...list.map((x) =>
-          option(x.id, `Trial ${String(x.id).padStart(3, "0")} · ${x.family}`),
+          option(x.id, `Trial ${String(x.id).padStart(3, "0")} · ${x.policy ? benchLabel(x) : x.family}`),
         ),
       );
       if (list.some((x) => String(x.id) === String(want)))
@@ -731,7 +763,13 @@
     function load(x) {
       if (x === trial) return;
       trial = x;
-      label("slideTimeout", selected === "bench" ? "Step" : x.deployment ? "45 s" : "10 s");
+      label("slideTimeout", x.stepTimeout ? x.stepTimeout + " s" : x.deployment ? "45 s" : "10 s");
+      label("modelName", x.policy || "InternW0");
+      label("wamLegend", x.policy || "InternW0");
+      byId("benchModel").style.display = x.policy ? "" : "none";
+      byId("fixedMode").style.display = x.standalone ? "" : "none";
+      for (const item of byId("liveLegend").querySelectorAll(":scope > span:nth-child(-n+2)"))
+        item.hidden = Boolean(x.standalone);
       // A winning trigger can also end the episode before the planner hears it.
       wakes = x.turns.flatMap((turn, i) => {
         if (i === 0 || turn.kind === "start") return [];
@@ -762,7 +800,7 @@
       label("task", x.task);
       label(
         "result",
-        `Trial ${x.id} · ${split[x.split] || x.split || selected} · ${x.shadow ? "Shadow · no motion" : x.outcome}`,
+        `Trial ${x.id} · ${x.policy ? benchLabel(x) : split[x.split] || x.split || selected} · ${x.shadow ? "Shadow · no motion" : x.outcome}`,
       );
       end.dataset.pass = x.success;
       label("endTitle", x.outcome);
@@ -809,6 +847,7 @@
       const x = (v) =>
         inset + ((v - windowStart) / windowSize) * (width - inset - 9);
       const until = windowStart + windowSize;
+      const model = trial.policy || "InternW0";
       const showChecker = selected === "checked" || Boolean(trial.checks?.length);
       const wamY = showChecker ? 48 : 37;
       const controllerY = showChecker ? 67 : 62;
@@ -839,7 +878,7 @@
       if (trial.deployment) {
         g.fillStyle = "#a6b6bd";
         for (const [name, y] of [
-          ["S2", 22],
+          [trial.standalone ? "Direct" : "S2", 22],
           ...(showChecker ? [["Check", 40]] : []),
           ["S1", wamY + 10],
           ["S0", controllerY + 10],
@@ -945,7 +984,7 @@
           : check ? "Visual checker · " + verdicts[check.result]
           : "Visual checker · awaiting first request");
       } else {
-        label("checkerStatus", selected === "bench" ? "" : "Visual checker off · wakes on gripper release or step timeout");
+        label("checkerStatus", selected === "bench" ? "Fixed instruction · planner and checker off" : "Visual checker off · wakes on gripper release or step timeout");
       }
       glow("s0", ctrl?.status === "tracking" || ctrl?.status === "faulted");
       byId("s0").setAttribute(
@@ -973,7 +1012,7 @@
           dot.setAttribute("cy", point.y);
         }
       }
-      pulse("stepDot", "stepWire", step?.time);
+      pulse("stepDot", "stepWire", trial.standalone ? undefined : step?.time);
       pulse(
         "chunkDot",
         "chunkWire",
@@ -989,14 +1028,14 @@
       const controlLabel =
         ctrl?.status === "tracking"
           ? wamWaiting
-            ? "Applying commands while InternW0 predicts"
+            ? `Applying commands while ${model} predicts`
             : "Applying commands"
           : ctrl?.status === "faulted"
             ? "Controller fault"
             : !ctrl
               ? "Controller state unavailable"
               : wamWaiting
-                ? "Holding for InternW0"
+                ? `Holding for ${model}`
                 : "Holding position";
       label(
         "sub",
@@ -1017,6 +1056,7 @@
           ? turn.latency != null
             ? `Planner observation · ${turn.note} · S2 response ${turn.latency.toFixed(2)} s`
             : `Planner observation · ${turn.note}`
+          : trial.standalone ? "The action model receives the original task throughout."
           : "The decision appears here when S2 responds.",
       );
       const pending = (trial.pending || []).find(
@@ -1038,17 +1078,25 @@
       label(
         "latency",
         trial.deployment && active
-          ? "InternW0 request pending · " + sec(t - active.start) + " elapsed"
+          ? model + " request pending · " + sec(t - active.start) + " elapsed"
           : recentCancel
-            ? "InternW0 request ended before commands were delivered"
+            ? model + " request ended before commands were delivered"
             : chunk?.latency != null && chunk.span > 0
-              ? `InternW0 response ${chunk.latency.toFixed(2)} s · ${Math.round((100 * chunk.latency) / chunk.span)}% of the ${chunk.span.toFixed(2)} s motion batch`
-              : "InternW0 response time",
+              ? `${model} response ${chunk.latency.toFixed(2)} s · ${Math.round((100 * chunk.latency) / chunk.span)}% of the ${chunk.span.toFixed(2)} s motion batch`
+              : model + " response time",
       );
       byId("latencyBar").style.width =
         chunk?.latency != null && chunk.span > 0
           ? Math.min(100, (100 * chunk.latency) / chunk.span) + "%"
           : "0";
+      const jaw = latest(trial.jaws || [], t);
+      byId("jawPanel").hidden = !jaw;
+      if (jaw) {
+        label("jawReading", jaw.measured.toFixed(1) + "%");
+        byId("jawMeter").value = jaw.measured;
+        label("jawTarget", "Commanded " + jaw.commanded.toFixed(1) + "%");
+        label("jointStatus", jaw.atBounds ? "Shoulder and elbow at command limits" : "");
+      }
       syncWrist();
       label("play", video.ended ? "Replay" : video.paused ? "Play" : "Pause");
       end.hidden = !video.ended;
@@ -1217,7 +1265,7 @@
             " · " +
             trial.id +
             " · " +
-            trial.task,
+            (trial.policy ? benchLabel(trial) : trial.task),
         });
       userFavourites = true;
       try {
