@@ -413,6 +413,20 @@
       line-height: 1.45;
       color: var(--muted);
     }
+    #thinking {
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      margin: 0;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: #101416d9;
+      color: var(--gold);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+    #thinking[hidden] { display: none; }
     #jawPanel strong { display: block; color: var(--mint); font-size: 2em; }
     #jawPanel meter { width: 100%; display: block; margin-bottom: 0.5em; }
     #jawPanel div { color: var(--gold); margin-top: .5em; }
@@ -530,7 +544,8 @@
         </div>
         <div class="stage">
           <div class="picture">
-            <video id="video" playsinline preload="metadata"></video>
+            <video id="video" playsinline preload="auto"></video>
+            <p id="thinking" hidden></p>
             <aside id="jawPanel" hidden>Gripper opening
               <strong id="jawReading"></strong>
               <meter id="jawMeter" min="0" max="100" aria-label="Gripper opening"></meter>
@@ -628,7 +643,9 @@
             <option>.5</option>
             <option selected>1</option>
             <option>1.5</option>
-            <option>2</option></select
+            <option>2</option>
+            <option>4</option>
+            <option>8</option></select
           >×</label
         >
       </div>
@@ -647,7 +664,6 @@
         ><span><b style="color: var(--gold)">▬</b>Controller holds</span
         ><span><b style="color: #fa8d81">◆</b>Step trigger</span
         ><span><b style="color: #8a9eaa">▬</b>Undelivered request</span>
-        <span id="uncountedLegend" hidden><b style="color: #f1b856">+s</b>Real wait over 3 s, not shown in the video</span>
         <span id="checkerLegend" hidden><b style="color: #ff9ed8">▬</b>Visual checker request to verdict</span>
       </div>
       <div class="latency">
@@ -728,7 +744,10 @@
       trial,
       windowStart = 0,
       windowSize = 20,
-      request = 0;
+      request = 0,
+      now = 0, // real seconds since the run began, with the model waits
+      playing = false,
+      lastFrame = 0;
     function option(value, text) {
       return new Option(text, value);
     }
@@ -806,6 +825,8 @@
       byId("network").style.visibility = "visible";
       favoriteMenu();
       window.robotView?.load(`${selected}-${String(x.id).padStart(3, "0")}`);
+      now = 0;
+      playing = false;
       video.src = x.video;
       video.load();
       byId("play").disabled = false;
@@ -820,24 +841,20 @@
       label("endTitle", x.outcome);
       label(
         "endDetails",
-        `Trial ${x.id} · ${sec(x.sim ?? x.duration)} ${selected === "bench" ? "elapsed" : "simulated"}`,
+        `Trial ${x.id} · ${sec(x.duration)} real time${selected === "bench" ? "" : ` · ${sec(x.sim)} simulated`}`,
       );
       // Real model time, including calls the simulated clock left out.
       const spent = (name, calls, seconds) => {
         const timed = calls.filter((c) => seconds(c) != null);
         if (!timed.length) return null;
         const sum = (rows) => rows.reduce((total, c) => total + seconds(c), 0);
-        const slow = timed.filter((c) => c.uncounted);
-        return `${name} ${sec(sum(timed))} in ${timed.length} calls` +
-          (slow.length ? ` (${sec(sum(slow))} not counted)` : "");
+        return `${name} ${sec(sum(timed))} in ${timed.length} calls`;
       };
       label("modelTime", x.deployment ? "Real model time · " + [
         spent("Planner", x.turns, (c) => c.latency),
         spent(x.policy || "InternW0", x.chunks, (c) => c.latency),
         spent("Checker", x.checks || [], (c) => c.latency_ms == null ? null : c.latency_ms / 1000),
       ].filter(Boolean).join(" · ") : "");
-      byId("uncountedLegend").hidden =
-        ![...x.turns, ...x.chunks, ...(x.checks || [])].some((c) => c.uncounted);
       const url = new URL(location.href);
       url.searchParams.set("set", selected);
       url.searchParams.set("trial", x.id);
@@ -855,8 +872,8 @@
     }
     function draw() {
       if (!trial) return;
-      const t = video.currentTime || 0,
-        d = video.duration || trial.duration;
+      const t = now,
+        d = total();
       const width = timeline.clientWidth,
         height = timeline.clientHeight,
         scale = devicePixelRatio || 1;
@@ -905,11 +922,6 @@
         g.fillStyle = color;
         g.fillRect(x(at), y, 1.7, 14);
       }
-      function slowCall(call, at, y, seconds) {
-        if (!call.uncounted || seconds < 3 || !visible(at)) return;
-        g.fillStyle = "#f1b856";
-        g.fillText("+" + seconds.toFixed(1) + " s", x(at) + 5, y);
-      }
       if (trial.deployment) {
         g.fillStyle = "#a6b6bd";
         for (const [name, y] of [
@@ -924,7 +936,6 @@
           mark(check.start, 28, "#ff9ed8");
           if (check.result !== "undelivered")
             mark(check.end, 28, check.result === "error" ? "#fa8d81" : "#ff9ed8");
-          slowCall(check, check.end, 40, check.latency_ms / 1000);
         }
         for (const c of trial.chunks) {
           if (c.start != null) {
@@ -932,7 +943,6 @@
             mark(c.start, wamY - 2, "#a6def4");
           }
           mark(c.time, wamY - 2, c.accepted ? "#5bc7f2" : "#fa8d81");
-          slowCall(c, c.time, wamY + 10, c.latency);
         }
         for (const c of trial.pending || []) {
           interval(c.start, c.end ?? d, wamY, "#43545e");
@@ -977,7 +987,6 @@
           );
         }
         triangle(turn.start, 9, true, "#c49bff");
-        slowCall(turn, turn.end, 20, turn.latency);
         if (turn.arrived !== false && turn.ok !== false)
           triangle(
             turn.end,
@@ -1092,7 +1101,7 @@
         "note",
         turn?.note
           ? turn.latency != null
-            ? `Planner observation · ${turn.note} · S2 response ${turn.latency.toFixed(2)} s${turn.uncounted ? " (not counted)" : ""}`
+            ? `Planner observation · ${turn.note} · S2 response ${turn.latency.toFixed(2)} s`
             : `Planner observation · ${turn.note}`
           : trial.standalone ? "The action model receives the original task throughout."
           : "The decision appears here when S2 responds.",
@@ -1120,7 +1129,7 @@
           : recentCancel
             ? model + " request ended before commands were delivered"
             : chunk?.latency != null && chunk.span > 0
-              ? `${model} response ${chunk.latency.toFixed(2)} s · ${Math.round((100 * chunk.latency) / chunk.span)}% of the ${chunk.span.toFixed(2)} s motion batch${chunk.uncounted ? " · not counted" : ""}`
+              ? `${model} response ${chunk.latency.toFixed(2)} s · ${Math.round((100 * chunk.latency) / chunk.span)}% of the ${chunk.span.toFixed(2)} s motion batch`
               : model + " response time",
       );
       byId("latencyBar").style.width =
@@ -1136,9 +1145,14 @@
         label("jointStatus", jaw.atBounds ? "Shoulder and elbow at command limits" : "");
       }
       syncWrist();
-      window.robotView?.pose(video.currentTime);
-      label("play", video.ended ? "Replay" : video.paused ? "Play" : "Pause");
-      end.hidden = !video.ended;
+      window.robotView?.pose(videoTime(now));
+      const over = !playing && now >= d - 0.05;
+      const pause = pauseAt(now);
+      byId("thinking").hidden = !pause;
+      if (pause)
+        label("thinking", `${{ planner: "Planner", wam: model, checker: "Checker" }[pause.who]} thinking · ${sec(now - pause.start)} of ${sec(pause.wait)} · arm holding`);
+      label("play", over ? "Replay" : playing ? "Pause" : "Play");
+      end.hidden = !over;
     }
     function syncWrist() {
       const w = byId("wrist");
@@ -1170,15 +1184,62 @@
       label("wristToggle", w.hidden ? "Show wrist" : "Hide wrist");
     };
     byId("wrist").addEventListener("loadedmetadata", syncWrist);
-    function animate() {
-      if (document.hidden) return;
-      draw();
-      if (!video.paused) request = requestAnimationFrame(animate);
+    // Playback runs in real time. The simulation stood still during most model calls, so its
+    // video has no frames for them: the video holds still while this clock goes on.
+    const waits = () => trial?.pauses || [];
+    const total = () => {
+      const waited = waits().reduce((sum, p) => sum + p.wait, 0);
+      return Number.isFinite(video.duration) ? video.duration + waited : trial.duration;
+    };
+    const pauseAt = (t) => waits().find((p) => t >= p.start && t < p.start + p.wait);
+    function videoTime(t) {
+      let v = t;
+      for (const p of waits()) {
+        if (p.start >= t) break;
+        v -= Math.min(p.wait, t - p.start);
+      }
+      return Math.max(0, v);
     }
-    video.addEventListener("playing", () => {
+    const startVideo = () => {
+      if (video.paused && !video.ended)
+        video.play().catch((error) => {
+          if (error.name === "AbortError") return; // a wait began before playback did
+          playing = false;
+          label("sub", "Playback could not start.");
+          draw();
+        });
+    };
+    function advance(elapsed) {
+      const pause = pauseAt(now);
+      if (pause) {
+        if (!video.paused) video.pause();
+        now = Math.min(pause.start + pause.wait, now + elapsed * video.playbackRate);
+      } else if (!video.seeking) {
+        const next = waits().find((p) => p.start >= now);
+        now = Math.max(now, now + video.currentTime - videoTime(now));
+        if (next && (now >= next.start || video.ended)) {
+          now = next.start;
+          video.pause();
+        } else if (video.ended) {
+          now = total();
+          playing = false;
+        }
+      }
+      if (playing && !pauseAt(now)) startVideo();
+    }
+    function animate(at) {
+      if (document.hidden || !playing) return;
+      advance(Math.min(0.25, Math.max(0, (at - lastFrame) / 1000)));
+      lastFrame = at;
+      draw();
+      if (playing) request = requestAnimationFrame(animate);
+    }
+    function run() {
       cancelAnimationFrame(request);
-      animate();
-    });
+      lastFrame = performance.now();
+      if (!pauseAt(now)) startVideo();
+      request = requestAnimationFrame(animate);
+    }
     for (const k of [
       "loadedmetadata",
       "pause",
@@ -1193,10 +1254,12 @@
     );
     function toggle() {
       if (!trial) return;
-      if (video.paused) {
-        if (video.ended) video.currentTime = 0;
-        video.play().catch(() => label("sub", "Playback could not start."));
+      playing = !playing;
+      if (playing) {
+        if (now >= total() - 0.05) jump(0);
+        run();
       } else video.pause();
+      draw();
     }
     byId("play").onclick = toggle;
     byId("stagePlay").onclick = toggle;
@@ -1205,7 +1268,8 @@
     };
     function jump(t) {
       if (!trial || !Number.isFinite(video.duration)) return;
-      video.currentTime = Math.max(0, Math.min(video.duration, t));
+      now = Math.max(0, Math.min(total(), t));
+      video.currentTime = videoTime(now);
       draw();
     }
     seek.oninput = () => jump(Number(seek.value));
@@ -1220,15 +1284,16 @@
     timeline.onkeydown = (e) => {
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
-        jump(video.currentTime + (e.key === "ArrowLeft" ? -1 : 1));
+        jump(now + (e.key === "ArrowLeft" ? -1 : 1));
       }
     };
     new ResizeObserver(draw).observe(timeline);
     document.addEventListener("visibilitychange", () => {
       cancelAnimationFrame(request);
-      if (!document.hidden) {
+      if (document.hidden) video.pause();
+      else {
         draw();
-        if (!video.paused) request = requestAnimationFrame(animate);
+        if (playing) run();
       }
     });
     record.onchange = () =>
