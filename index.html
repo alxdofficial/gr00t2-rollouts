@@ -501,7 +501,8 @@
         >Collection
         <select id="collection">
           <option value="fixed">Simulation · 64 layouts</option>
-          <option value="bench">Real robot</option>
+          <option value="bench">Real robot · original models</option>
+          <option value="bench-ft">Real robot · fine-tuned model</option>
         </select></label
       >
       <label
@@ -689,6 +690,7 @@
     const collections = {
       fixed: "catalog-fixed.json",
       bench: "catalog-bench.json",
+      "bench-ft": "catalog-bench-ft.json",
     };
     let selected = Object.hasOwn(collections, params.get("set"))
         ? params.get("set")
@@ -751,7 +753,9 @@
     function option(value, text) {
       return new Option(text, value);
     }
-    const benchLabel = x => x.policy + (x.standalone ? " alone" : " + GR00T 2");
+    const benchLabel = x => (x.fineTuned ? "Fine-tuned " : "") + x.policy
+      + (x.standalone ? " alone" : " + GR00T 2") + (x.setting ? ` · ${x.setting}` : "");
+    const onBench = () => selected.startsWith("bench");
     function applyFilters(want) {
       const list = catalog.filter(
         (x) =>
@@ -760,7 +764,7 @@
       );
       record.replaceChildren(
         ...list.map((x) =>
-          option(x.id, `Trial ${String(x.id).padStart(3, "0")} · ${x.policy ? benchLabel(x) : x.family}`),
+          option(x.id, `Trial ${String(x.id).padStart(3, "0")} · ${x.fineTuned ? x.outcome + " · " + x.task : x.policy ? benchLabel(x) : x.family}`),
         ),
       );
       if (list.some((x) => String(x.id) === String(want)))
@@ -821,7 +825,7 @@
       label("wristToggle", "Show wrist");
       document
         .querySelector(".picture")
-        .classList.toggle("bench-picture", selected === "bench");
+        .classList.toggle("bench-picture", onBench());
       byId("network").style.visibility = "visible";
       favoriteMenu();
       window.robotView?.load(`${selected}-${String(x.id).padStart(3, "0")}`);
@@ -841,7 +845,7 @@
       label("endTitle", x.outcome);
       label(
         "endDetails",
-        `Trial ${x.id} · ${sec(x.duration)} real time${selected === "bench" ? "" : ` · ${sec(x.sim)} simulated`}`,
+        `Trial ${x.id} · ${sec(x.duration)} real time${onBench() ? "" : ` · ${sec(x.sim)} simulated`}`,
       );
       // Real model time, including calls the simulated clock left out.
       const spent = (name, calls, seconds) => {
@@ -1031,7 +1035,7 @@
           : check ? "Visual checker · " + verdicts[check.result]
           : "Visual checker · awaiting first request");
       } else {
-        label("checkerStatus", selected === "bench" ? "Fixed instruction · planner and checker off" : "Visual checker off · wakes on gripper release or step timeout");
+        label("checkerStatus", onBench() ? "Fixed instruction · planner and checker off" : "Visual checker off · wakes on gripper release or step timeout");
       }
       glow("s0", ctrl?.status === "tracking" || ctrl?.status === "faulted");
       byId("s0").setAttribute(
@@ -1317,7 +1321,7 @@
       byId("checkerLegend").hidden = set !== "fixed";
       try {
         const response = await fetch(collections[set]);
-        if (!response.ok && !(set === "bench" && response.status === 404))
+        if (!response.ok && !(set.startsWith("bench") && response.status === 404))
           throw Error(response.status);
         const entries = response.ok ? await response.json() : [];
         if (generation !== loadGeneration) return;
