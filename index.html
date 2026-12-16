@@ -764,7 +764,7 @@
       );
       record.replaceChildren(
         ...list.map((x) =>
-          option(x.id, `Trial ${String(x.id).padStart(3, "0")} · ${x.fineTuned ? x.outcome + " · " + x.task : x.policy ? benchLabel(x) : x.family}`),
+          option(x.id, `Trial ${String(x.id).padStart(3, "0")} · ${x.fineTuned ? (x.standalone ? "S1" : "S2 + S1") + " · " + x.outcome + " · " + x.task : x.policy ? benchLabel(x) : x.family}`),
         ),
       );
       if (list.some((x) => String(x.id) === String(want)))
@@ -1035,7 +1035,9 @@
           : check ? "Visual checker · " + verdicts[check.result]
           : "Visual checker · awaiting first request");
       } else {
-        label("checkerStatus", onBench() ? "Fixed instruction · planner and checker off" : "Visual checker off · wakes on gripper release or step timeout");
+        label("checkerStatus", trial.standalone ? "Fixed instruction · planner and checker off"
+          : onBench() ? "S2 planner active · no checker requests recorded"
+          : "Visual checker off · wakes on gripper release or step timeout");
       }
       glow("s0", ctrl?.status === "tracking" || ctrl?.status === "faulted");
       byId("s0").setAttribute(
